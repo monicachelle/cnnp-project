@@ -1,0 +1,137 @@
+============================================================================
+                CDSCNN - AUTOMATIC MODULATION CLASSIFICATION                
+============================================================================
+  Re-implementation of Xiao, Yang & Feng, IEEE Trans. Instrumentation and
+  Measurement, 2023.
+
+----------------------------------------------------------------------------
+  STEP 1/7:  Checking the computer and the code
+----------------------------------------------------------------------------
+  [ OK ] Python                         : 3.12.10
+  [ OK ] PyTorch                        : 2.15.0+cpu
+  [ OK ] NumPy                          : 2.5.4
+  [ OK ] scikit-learn                   : 1.9.1
+  [ OK ] Matplotlib                     : 3.11.2
+  [ OK ] Processor used                 : CPU (2 threads)
+  [ OK ] Complex convolution (Eq. 1)    : matches the paper
+  [ OK ] Complex fully connected (Eq. 2): matches the paper
+  [ OK ] Complex batch norm (Eqs. 3-6)  : matches the paper
+  [ OK ] Complex max pooling (Eqs. 7-9) : matches the paper
+  [ OK ] CDSC parameters (Eq. 15)       : matches the paper
+  [ OK ] Whole model (0.335 M params)   : matches the paper
+
+----------------------------------------------------------------------------
+  STEP 2/7:  Loading the dataset (RadioML2016.10a)
+----------------------------------------------------------------------------
+  [ OK ] File                           : RML2016.10a_dict_optimized.pkl
+  [ OK ] Signals                        : 220,000  (each = 128 complex I/Q samples)
+  [ OK ] Modulation types               : 11: 8PSK, AM-DSB, AM-SSB, BPSK, CPFSK, GFSK, 4-PAM, 16-QAM, 64-QAM, QPSK, WBFM
+  [ OK ] Noise levels (SNR)             : 20 levels, -20 dB to 18 dB
+  [ OK ] Split (paper 8:1:1)            : train 176,000 | validation 22,000 | test 22,000
+
+----------------------------------------------------------------------------
+  STEP 3/7:  Training the model
+----------------------------------------------------------------------------
+  [ OK ] Model                          : CDSCNN, 7 CDSC blocks, 335,054 parameters
+  [ OK ] Settings (as paper)            : Adam lr 0.001, batch 128, cosine restarts every 10 epochs
+  [ OK ] Stopping rule                  : stop when validation loss has not improved for 10 epochs
+  Running on a CPU: each epoch takes several minutes. You can stop anytime
+  with Ctrl+C and continue later with  python main.py .
+  RESUMING: 13 epoch(s) were already finished earlier (best so far: epoch
+  7, validation loss 1.0868). Continuing from epoch 14.
+
+  Epoch |   LR     | Train loss | Train acc | Val loss | Val acc |  Time   | Note
+  ------+----------+------------+-----------+----------+---------+---------+---------------
+      1 | 1.00e-03 |     1.2645 |    51.82% |   1.9999 |  31.39% | 31m 14s | (earlier run)
+      2 | 9.76e-04 |     1.1507 |    56.50% |   1.6541 |  42.14% | 31m 27s | (earlier run)
+      3 | 9.05e-04 |     1.1156 |    58.66% |   1.2763 |  52.75% | 52m 35s | (earlier run)
+      4 | 7.94e-04 |     1.0874 |    60.06% |   1.1174 |  59.27% | 44m 07s | (earlier run)
+      5 | 6.55e-04 |     1.0595 |    61.31% |   1.2691 |  53.85% | 45m 34s | (earlier run)
+      6 | 5.00e-04 |     1.0316 |    62.52% |   1.0875 |  60.52% | 50m 54s | (earlier run)
+      7 | 3.45e-04 |     0.9979 |    63.87% |   1.0868 |  60.82% | 55m 00s | (earlier run)
+      8 | 2.06e-04 |     0.9629 |    65.27% |   1.0998 |  60.67% | 46m 53s | (earlier run)
+      9 | 9.55e-05 |     0.9217 |    67.04% |   1.1111 |  60.80% | 34m 08s | (earlier run)
+     10 | 2.45e-05 |     0.9048 |    67.71% |   1.1156 |  60.71% | 30m 45s | (earlier run)
+     11 | 1.00e-03 |     1.0344 |    62.43% |   1.2611 |  53.32% | 34m 11s | (earlier run)
+     12 | 9.76e-04 |     1.0287 |    62.61% |   3.5239 |  31.78% | 45m 15s | (earlier run)
+     13 | 9.05e-04 |     1.0200 |    62.89% |   1.3923 |  51.31% | 53m 34s | (earlier run)
+     14 | 7.94e-04 |     0.9941 |    63.95% |   1.7028 |  48.68% | 43m 26s | no improvement 7/10
+  (One epoch takes about 43m 26s. Training usually needs 40-80 epochs; it
+  stops by itself. Progress is saved after every epoch.)
+     15 | 6.55e-04 |     0.9679 |    64.99% |   1.2674 |  57.24% | 38m 47s | no improvement 8/10
+     16 | 5.00e-04 |     0.9348 |    66.23% |   1.1692 |  58.26% | 41m 50s | no improvement 9/10
+     17 | 3.45e-04 |     0.8908 |    67.80% |   1.1666 |  59.70% | 46m 39s | no improvement 10/10
+
+  Early stopping: the validation loss has not improved for 10 epochs - training is done.
+
+  Training finished              : 17 epochs in 12h 06m - early stopping - validation loss did not improve for 10 epochs in a row
+  Best epoch                     : 7 (validation loss 1.0868, paper 1.038)
+
+----------------------------------------------------------------------------
+  STEP 4/7:  Testing on 22,000 signals the model has never seen
+----------------------------------------------------------------------------
+
+============================================================================
+                           TEST RESULTS vs PAPER                            
+============================================================================
+  Measure                   |      Ours |     Paper |    Diff
+  --------------------------+-----------+-----------+--------
+  Overall accuracy          |    60.90% |    62.63% |   -1.73
+  Precision (average)       |    70.04% |    71.90% |   -1.86
+  Recall (average)          |    60.90% |    62.63% |   -1.73
+  Avg accuracy 0..18 dB     |    89.61% |    91.60% |   -1.99
+  Avg accuracy -14..-2 dB   |    41.66% |    43.62% |   -1.96
+  Best accuracy (any SNR)   |    91.00% |    93.19% |   -2.19
+  Model size                |   0.335 M |    0.33 M |
+
+  VERDICT: CLOSE. Our overall accuracy is 1.73 points below the paper -
+  close, within normal variation.
+
+  Accuracy at each noise level (SNR):
+    -20 dB |   9.09% | ####
+    -18 dB |  10.27% | ####
+    -16 dB |  11.00% | ####
+    -14 dB |  13.45% | #####
+    -12 dB |  15.91% | ######
+    -10 dB |  24.09% | ##########
+     -8 dB |  36.00% | ##############
+     -6 dB |  55.45% | ######################
+     -4 dB |  67.55% | ###########################
+     -2 dB |  79.18% | ################################
+      0 dB |  86.64% | ###################################
+      2 dB |  88.64% | ###################################
+      4 dB |  89.91% | ####################################
+      6 dB |  88.82% | ####################################
+      8 dB |  90.27% | ####################################
+     10 dB |  89.45% | ####################################
+     12 dB |  90.45% | ####################################
+     14 dB |  91.00% | ####################################
+     16 dB |  90.82% | ####################################
+     18 dB |  90.09% | ####################################
+
+----------------------------------------------------------------------------
+  STEP 5/7:  Drawing the paper's figures
+----------------------------------------------------------------------------
+  Saved: training curves, accuracy vs SNR (Fig. 6), confusion matrices
+  (Fig. 7), t-SNE maps (Fig. 5), complex-plane features (Fig. 9).
+
+----------------------------------------------------------------------------
+  STEP 6/7:  Cross-dataset test on RadioML2016.10b (optional)
+----------------------------------------------------------------------------
+  Skipped - RadioML2016.10b not found in the data folder (optional; the
+  report explains how to add it).
+
+----------------------------------------------------------------------------
+  STEP 7/7:  Writing the easy-to-read report
+----------------------------------------------------------------------------
+
+============================================================================
+                                  ALL DONE                                  
+============================================================================
+  Verdict                        : CLOSE
+  Overall accuracy               : 60.90 %   (paper 62.63 %)
+  Accuracy 0..18 dB              : 89.61 %   (paper 91.6 %)
+  Total time of this run         : 2h 52m
+  Report (open in browser)       : C:\Monica\Year2\EvenSem\CNNP\CDSCNN_AMC\CDSCNN_AMC\results\RESULTS_REPORT.html
+  All results folder             : C:\Monica\Year2\EvenSem\CNNP\CDSCNN_AMC\CDSCNN_AMC\results
+============================================================================

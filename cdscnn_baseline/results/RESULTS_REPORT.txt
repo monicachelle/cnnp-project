@@ -1,0 +1,402 @@
+==============================================================================
+CDSCNN - Automatic Modulation Classification: Results Report
+==============================================================================
+Re-implementation of: C. Xiao, S. Yang, Z. Feng, "Complex-Valued Depthwise
+Separable Convolutional Neural Network for Automatic Modulation
+Classification", IEEE Transactions on Instrumentation and Measurement, vol.
+72, 2023.
+
+
+
+1. THE ANSWER IN ONE MINUTE
+---------------------------
+  Overall accuracy                                      60.90 %   (paper: 62.63 %)
+  Accuracy on clear signals (0 to 18 dB)                89.61 %   (paper: 91.60 %)
+  Model size                                 0.335 M parameters   (paper: 0.33 M)
+
+  VERDICT: CLOSE
+  Our overall accuracy is 1.73 points below the paper - close, within normal
+  variation.
+
+In plain words: we gave the trained model 22,000 radio signals it had never
+seen and asked it to name the modulation type of each one (11 possible types).
+It answered 60.9% correctly - random guessing would give only 9.1%. When the
+signal is reasonably clear (0 dB or better) it is right 89.6% of the time,
+with its best score of 91.0% at 14 dB. When the signal is buried in noise it
+struggles, as the paper reports for every method.
+
+
+
+2. WHAT PROBLEM IS BEING SOLVED?
+--------------------------------
+Phones, WiFi, radios and satellites send information by changing a radio wave
+in a particular way, called the modulation. A smart receiver (spectrum
+monitoring, cognitive radio, defence) often hears a signal without knowing how
+it was sent. Automatic Modulation Classification (AMC) means the receiver
+works out the modulation by itself - like recognising which language someone
+speaks before trying to understand the words.
+
+A receiver records the signal as pairs of numbers, I and Q, which together
+form one complex number holding the wave's strength (amplitude) and timing
+(phase). Most earlier AI methods treat I and Q as two unrelated lists,
+breaking that link. The paper's idea: a complex-valued network that keeps I
+and Q together, plus a lightweight layer (CDSC) that keeps the model small and
+fast.
+
+
+
+3. THE DATA
+-----------
+RadioML2016.10a: a public benchmark of 220,000 computer-generated radio
+signals with realistic problems added (noise, frequency drift, echoes). Each
+signal is 128 I/Q samples long. There are 11 modulation types and 20 noise
+levels from -20 dB (very noisy) to +18 dB (very clean), with 1,000 signals for
+every type at every level.
+
+  Modulation | Kind    | What it is (simple)                                
+  -----------+---------+----------------------------------------------------
+  8PSK       | digital | 8 different 'angles' (phases) of the wave = 3 bits 
+             |         | per symbol - satellite links                       
+  AM-DSB     | analog  | classic AM radio: the voice changes the strength of
+             |         | the wave                                           
+  AM-SSB     | analog  | a slimmer AM that uses half the space - aviation / 
+             |         | amateur radio                                      
+  BPSK       | digital | the simplest digital scheme: 2 phases = 1 bit -    
+             |         | GPS, deep-space probes                             
+  CPFSK      | digital | switches smoothly between frequencies to send bits 
+             |         | - low-power links                                  
+  GFSK       | digital | an extra-smooth frequency-switching scheme - used  
+             |         | by Bluetooth                                       
+  4-PAM      | digital | 4 strength levels = 2 bits per symbol - also used  
+             |         | in fast Ethernet                                   
+  16-QAM     | digital | 16 combinations of strength and phase = 4 bits -   
+             |         | WiFi, cable modems                                 
+  64-QAM     | digital | 64 combinations of strength and phase = 6 bits -   
+             |         | WiFi, 4G/LTE                                       
+  QPSK       | digital | 4 phases = 2 bits per symbol - satellite TV, 4G    
+  WBFM       | analog  | FM broadcast radio: the voice changes the frequency
+             |         | of the wave                                        
+
+Following the paper, every type and noise level was split 8 : 1 : 1 - 176,000
+signals for training (study material), 22,000 for validation (practice tests
+to pick the best version) and 22,000 for testing (the final exam, never seen
+during training).
+
+About noise (SNR): 0 dB = signal and noise equally strong. Every +10 dB makes
+the signal 10x stronger than the noise, every -10 dB makes the noise 10x
+stronger. At -20 dB the noise is 100x stronger (almost hopeless); at +18 dB
+the signal is about 63x stronger (very clear).
+
+
+
+4. THE MODEL (CDSCNN) IN SIMPLE TERMS
+-------------------------------------
+  - Input: the raw I/Q signal goes in directly as complex numbers - no hand-
+    made features.
+  - Feature extractor: complex convolutions act as pattern detectors sliding
+    along the signal; 7 CDSC blocks (the paper's lightweight layer) find
+    deeper patterns; shortcut (residual) connections help information flow
+    through the deep network.
+  - Complex helpers: complex batch normalisation keeps numbers in a healthy
+    range; complex max pooling keeps the strongest parts with strength and
+    phase together; complex ReLU is the activation.
+  - Classifier: a complex fully connected layer gives one complex score per
+    type; its size (modulus) becomes a probability (Softmax). The highest
+    probability is the answer.
+  - Training (as in the paper): Adam optimiser, learning rate 0.001, batch
+    size 128, cosine learning-rate schedule restarting every 10 epochs, early
+    stopping after 10 epochs without improvement, keeping the version with the
+    lowest validation loss.
+
+
+
+5. HOW THE TRAINING WENT
+------------------------
+  Item                             | Value                                  
+  ---------------------------------+----------------------------------------
+  Computer used                    | CPU (2 threads)                        
+  Total training time              | 12h 06m                                
+  Epochs run                       | 17 (maximum 200)                       
+  Why it stopped                   | early stopping - validation loss did   
+                                   | not improve for 10 epochs in a row     
+  Best epoch (kept as final model) | 7                                      
+  Lowest validation loss           | 1.0868   (paper: 1.038)                
+  Best validation accuracy         | 60.82 %   (paper: 62.47 %)             
+
+  [Figure: fig_training_curves.png] Training curves. Left: loss (lower is
+  better). Right: accuracy (higher is better). Blue = training data, orange =
+  validation data. Both improving together means the model is learning general
+  rules; if orange gets worse while blue keeps improving, the model is
+  overfitting - early stopping then keeps the best earlier version.
+
+
+
+6. MAIN RESULTS COMPARED WITH THE PAPER (PAPER TABLE II)
+--------------------------------------------------------
+  Measure           | Our result | Paper   | Difference | What it means     
+  ------------------+------------+---------+------------+-------------------
+  Overall accuracy  | 60.90 %    | 62.63 % | -1.73      | share of all test 
+  (OA)              |            |         |            | signals named     
+                    |            |         |            | correctly         
+  Precision         | 70.04 %    | 71.90 % | -1.86      | when it names a   
+  (average)         |            |         |            | type, how often it
+                    |            |         |            | is right          
+  Recall (average)  | 60.90 %    | 62.63 % | -1.73      | how many signals  
+                    |            |         |            | of each type it   
+                    |            |         |            | finds             
+  Avg accuracy, 0   | 89.61 %    | 91.60 % | -1.99      | accuracy on       
+  to 18 dB          |            |         |            | reasonably clear  
+                    |            |         |            | signals           
+  Avg accuracy, -14 | 41.66 %    | 43.62 % | -1.96      | accuracy on noisy 
+  to -2 dB          |            |         |            | signals           
+  Best accuracy at  | 91.00 %    | 93.19 % | -2.19      | best noise level  
+  any SNR           |            |         |            | here: 14 dB       
+  Parameters        | 0.335 M    | 0.33 M  | -          | size of the model 
+                    |            |         |            | (smaller =        
+                    |            |         |            | lighter)          
+  Lowest validation | 1.0868     | 1.038   | -          | lower is better   
+  loss              |            |         |            |                   
+
+Speed: one signal is classified in 38.28 ms on this computer - CPU (2
+threads). The paper reports 2.09 ms on its own (GPU) hardware, so speeds from
+different computers cannot be compared directly.
+
+Recall equals overall accuracy because every type has exactly the same number
+of test signals (the paper shows the same).
+
+Comparison with the other methods in the paper (their numbers are copied from
+the paper; only the last row was produced by this program):
+
+  Method       | Type         | OA %  | Precision % | Recall % | Params (M) | Time (ms) | Min val loss
+  -------------+--------------+-------+-------------+----------+------------+-----------+-------------
+  MCLDNN       | real-valued  | 61.41 | 70.94       | 61.41    | 0.41       | 4.16      | 1.061       
+               | CNN + LSTM   |       |             |          |            |           |             
+  CLDNN        | real-valued  | 57.28 | 67.47       | 57.28    | 0.52       | 2.24      | 1.126       
+               | CNN + LSTM   |       |             |          |            |           |             
+  IC-AMCNET    | real-valued  | 57.00 | 66.97       | 57.00    | 1.26       | 3.25      | 1.140       
+               | CNN          |       |             |          |            |           |             
+  CNN2         | real-valued  | 57.24 | 66.70       | 57.24    | 0.86       | 3.47      | 1.118       
+               | CNN          |       |             |          |            |           |             
+  CDSN         | complex-     | 59.21 | 68.37       | 59.21    | 1.33       | 3.18      | 1.094       
+               | valued CNN   |       |             |          |            |           |             
+  CDSCNN       | complex-     | 62.63 | 71.90       | 62.63    | 0.33       | 2.09      | 1.038       
+  (paper)      | valued CNN   |       |             |          |            |           |             
+               | (this        |       |             |          |            |           |             
+               | method)      |       |             |          |            |           |             
+  CDSCNN       | this program | 60.90 | 70.04       | 60.90    | 0.34       | 38.28*    | 1.087       
+  (ours)       |              |       |             |          |            |           |             
+
+* measured on this computer - not comparable with the paper's hardware.
+
+
+
+7. ACCURACY AT EACH NOISE LEVEL (PAPER FIG. 6)
+----------------------------------------------
+  [Figure: fig6_accuracy_vs_snr.png] Accuracy (up) against signal quality
+  (right). Left = very noisy, right = very clean. Dashed line = random
+  guessing.
+
+At -20 to -14 dB the accuracy is close to 9%: the noise completely hides the
+signal and the model can only guess (every method in the paper has this
+problem). From -6 dB upward the model is right at least half the time. From 0
+dB upward it is right at least 80% of the time. Above 0 dB the curve levels
+off around 90%: the remaining mistakes are not caused by noise but by signal
+types that look almost the same (next section).
+
+  SNR (dB) | Accuracy | Noise vs signal    
+  ---------+----------+--------------------
+  -20      | 9.09 %   | noise 100x stronger
+  -18      | 10.27 %  | noise 63x stronger 
+  -16      | 11.00 %  | noise 40x stronger 
+  -14      | 13.45 %  | noise 25x stronger 
+  -12      | 15.91 %  | noise 16x stronger 
+  -10      | 24.09 %  | noise 10x stronger 
+  -8       | 36.00 %  | noise 6x stronger  
+  -6       | 55.45 %  | noise 4x stronger  
+  -4       | 67.55 %  | noise 3x stronger  
+  -2       | 79.18 %  | noise 2x stronger  
+  0        | 86.64 %  | equally strong     
+  2        | 88.64 %  | signal 2x stronger 
+  4        | 89.91 %  | signal 3x stronger 
+  6        | 88.82 %  | signal 4x stronger 
+  8        | 90.27 %  | signal 6x stronger 
+  10       | 89.45 %  | signal 10x stronger
+  12       | 90.45 %  | signal 16x stronger
+  14       | 91.00 %  | signal 25x stronger
+  16       | 90.82 %  | signal 40x stronger
+  18       | 90.09 %  | signal 63x stronger
+
+
+
+8. WHICH SIGNAL TYPES ARE EASY OR HARD?
+---------------------------------------
+  Modulation | Accuracy (all SNRs) | Most often mistaken for
+  -----------+---------------------+------------------------
+  AM-SSB     | 84.7 %              | GFSK (3.4%)            
+  4-PAM      | 70.9 %              | AM-SSB (18.6%)         
+  AM-DSB     | 68.0 %              | AM-SSB (19.9%)         
+  GFSK       | 67.3 %              | AM-SSB (23.6%)         
+  CPFSK      | 62.9 %              | AM-SSB (25.9%)         
+  16-QAM     | 61.0 %              | AM-SSB (15.7%)         
+  BPSK       | 60.9 %              | AM-SSB (26.6%)         
+  8PSK       | 56.1 %              | AM-SSB (27.4%)         
+  64-QAM     | 55.1 %              | 16-QAM (24.9%)         
+  QPSK       | 55.0 %              | AM-SSB (26.1%)         
+  WBFM       | 28.1 %              | AM-DSB (43.6%)         
+
+  [Figure: fig7_confusion_4dB.png] Confusion matrix at 4 dB (paper Fig. 7).
+  Rows = TRUE type, columns = the model's ANSWER. Dark diagonal squares =
+  correct; dark squares elsewhere = mix-ups.
+
+Biggest mix-ups at 4 dB:
+
+  - WBFM was called AM-DSB in 60% of cases
+  - 64-QAM was called 16-QAM in 15% of cases
+  - 16-QAM was called 64-QAM in 10% of cases
+
+Why (the paper explains the same two): (1) WBFM and AM-DSB are both analog
+voice signals and the recordings contain silent moments - during silence they
+look identical. (2) 64-QAM is like 16-QAM with extra points in between, so
+with only 128 samples per signal they are hard to tell apart.
+
+
+
+9. WHAT HAS THE MODEL LEARNED? (PAPER FIG. 5 AND FIG. 9)
+--------------------------------------------------------
+  [Figure: fig5_tsne_18dB.png] t-SNE map at 18 dB (clean). Each dot is one
+  test signal, coloured by its TRUE type and placed according to what the
+  model 'thinks' of it. Separate tight colour groups = types clearly told
+  apart; overlapping colours = types it confuses.
+
+  [Figure: fig5_tsne_-4dB.png] The same map at -4 dB (noisy): the groups blur
+  together, matching the lower accuracy at this noise level.
+
+  [Figure: fig9_complex_plane_18dB.png] The 256 complex features the model
+  produces for each type (averaged), drawn on the complex plane: distance from
+  the centre = strength, colour = phase. Different types give different
+  patterns - the model really uses complex-valued (strength + phase)
+  information.
+
+
+
+10. WHY IS THE MODEL LIGHTWEIGHT?
+---------------------------------
+CDSC splits one big convolution into two cheap steps. For a typical layer of
+this model (64 channels in and out, kernel size 3) the number of values to
+learn is:
+
+  Layer type                         | Parameters | Compared with CDSC
+  -----------------------------------+------------+-------------------
+  Ordinary (real-valued) convolution | 49,280     | 5.6x more         
+  Complex-valued convolution         | 24,704     | 2.8x more         
+  CDSC (this paper)                  | 8,832      | -                 
+
+The whole model has 335,054 parameters (0.335 million) - about 20% to 75%
+fewer than the other methods in the paper.
+
+
+
+11. DOES IT WORK ON NEW DATA? (CROSS-DATASET TEST, PAPER FIG. 8)
+----------------------------------------------------------------
+Not run: RadioML2016.10b was not found in the data folder. This test is
+optional. To add it, put RML2016.10b.tar.bz2 (or RML2016.10b.dat) in the data
+folder and run  python main.py  again - training will not be repeated.
+
+
+
+12. CONCLUSION
+--------------
+  - Verdict: CLOSE. Our overall accuracy is 1.73 points below the paper -
+    close, within normal variation.
+  - The model is small (0.335 M parameters, as in the paper) yet accurate on
+    clear signals (89.6% from 0 to 18 dB).
+  - Like every method in the paper it is weak at very low SNR (heavy noise)
+    and mixes up WBFM/AM-DSB and 16-QAM/64-QAM - the open problems a new
+    method can try to solve.
+
+Not part of this program: training the other comparison models (their numbers
+are quoted from the paper), the ResNet/DenseNet backbone study (Table I), the
+number-of-blocks study (Fig. 4) and the Grad-CAM++ heat maps (Fig. 10). The
+paper also averages 10 training runs; this report shows one.
+
+
+
+13. GLOSSARY - EVERY TECHNICAL WORD IN PLAIN LANGUAGE
+-----------------------------------------------------
+  Term                                | Meaning                             
+  ------------------------------------+-------------------------------------
+  Modulation                          | The method used to put information  
+                                      | (voice, data) onto a radio wave -   
+                                      | like the 'language' the wave speaks.
+  Automatic Modulation Classification | A receiver working out by itself    
+  (AMC)                               | which modulation an unknown signal  
+                                      | uses - like recognising a language  
+                                      | without being told.                 
+  I/Q samples                         | A receiver records each moment of a 
+                                      | signal as two numbers, I (in-phase) 
+                                      | and Q (quadrature). Together they   
+                                      | describe the wave completely.       
+  Complex number                      | One number with two parts (real +   
+                                      | imaginary). I and Q fit into one    
+                                      | complex number, which keeps the     
+                                      | wave's strength and timing together.
+  Amplitude / phase                   | Amplitude = how strong the wave is. 
+                                      | Phase = where the wave is in its up-
+                                      | and-down cycle.                     
+  Neural network / CNN                | A program that learns patterns from 
+                                      | examples instead of being given     
+                                      | rules. A CNN slides small pattern   
+                                      | detectors along the signal.         
+  Complex-valued network              | A network whose internal numbers are
+                                      | complex, so it processes I and Q    
+                                      | together as the physics intends.    
+  CDSC (depthwise separable           | A cheaper convolution: first look at
+  convolution)                        | each channel alone, then mix the    
+                                      | channels. Similar results with far  
+                                      | fewer numbers to learn.             
+  Parameters                          | The numbers a network learns during 
+                                      | training. Fewer parameters =        
+                                      | smaller, lighter model.             
+  FLOPs                               | The number of basic calculations    
+                                      | needed for one signal. Fewer =      
+                                      | faster, less power.                 
+  Training / validation / test set    | Study material / practice tests used
+                                      | to pick the best version / the final
+                                      | exam the model has never seen.      
+  Epoch                               | One full pass through all training  
+                                      | examples.                           
+  Batch size                          | How many examples the model looks at
+                                      | before each correction (here 128).  
+  Learning rate                       | How big a correction step the model 
+                                      | takes each time.                    
+  Loss                                | A number measuring how wrong the    
+                                      | model is. Lower = better.           
+  Early stopping                      | Stopping training once the          
+                                      | validation loss has not improved for
+                                      | 10 epochs in a row.                 
+  Overfitting                         | Memorising the training examples    
+                                      | instead of learning general rules.  
+  Overall accuracy (OA)               | Percentage of test signals named    
+                                      | correctly.                          
+  Precision                           | When the model says 'this is type   
+                                      | X', how often it is right (averaged 
+                                      | over all types).                    
+  Recall                              | Of all real signals of type X, how  
+                                      | many the model found (averaged over 
+                                      | all types).                         
+  Confusion matrix                    | A grid: rows = true type, columns = 
+                                      | the model's answer. The diagonal    
+                                      | holds the correct answers.          
+  SNR / dB                            | Signal-to-noise ratio in decibels: 0
+                                      | dB = signal as strong as the noise; 
+                                      | +10 dB = signal 10x stronger; -10 dB
+                                      | = noise 10x stronger.               
+  Inference time                      | How long the trained model needs to 
+                                      | classify one signal.                
+  t-SNE                               | A method that squashes the model's  
+                                      | 512 internal numbers per signal into
+                                      | 2, so signals can be drawn as dots. 
+                                      | Similar signals land close together.
+  Fine-tuning                         | Re-using a trained model on new data
+                                      | and re-training only its last part. 
+

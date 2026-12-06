@@ -1,0 +1,6 @@
+# Install PyTorch FIRST using the command from https://pytorch.org/get-started/locally/
+# (pick the CUDA build if you have an NVIDIA GPU). Then: pip install -r requirements.txt
+torch>=2.1
+numpy>=1.24
+scikit-learn>=1.2
+matplotlib>=3.7

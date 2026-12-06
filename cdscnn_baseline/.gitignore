@@ -1,0 +1,18 @@
+# datasets (kept on D: and Google Drive, never in git; GitHub rejects files > 100 MB)
+data/
+*.pkl
+*.dat
+*.hdf5
+*.h5
+*.tar.bz2
+*.zip
+# Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# editor settings and quick-trial outputs
+.vscode/
+outputs/
+results_quick/
