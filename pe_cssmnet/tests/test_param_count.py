@@ -35,3 +35,8 @@ def test_parts_match_table():
 
 def test_cdscnn_unchanged_size():
     assert count_params(build_model("cdscnn", 11)) == 335_054      # same as the base-paper reproduction
+
+
+def test_baseline_sizes():
+    assert count_params(build_model("mdscnet", 11)) == 47_691      # paper: 47,739 (details not published)
+    assert count_params(build_model("mamca", 11)) == 30_411        # = official MAMCA code, RML2016 settings

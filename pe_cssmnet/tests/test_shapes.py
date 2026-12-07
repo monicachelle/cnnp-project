@@ -32,7 +32,7 @@ def test_stage_shapes():
     assert m(x).shape == (2, 11)
 
 
-@pytest.mark.parametrize("name", ["pe_cssmnet", "cdscnn"])
+@pytest.mark.parametrize("name", ["pe_cssmnet", "cdscnn", "mdscnet", "mamca"])
 @pytest.mark.parametrize("num_classes", [10, 11])
 def test_forward_backward(name, num_classes):
     torch.manual_seed(0)

@@ -1,0 +1,5 @@
+# MDSCNet baseline (Symmetry 2026) on rml22 - re-implemented from the paper; shared training rules
+dataset: rml22
+model:
+  name: mdscnet
+train: {}

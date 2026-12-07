@@ -1,0 +1,6 @@
+# MAMCA baseline (arXiv 2405.11263) on rml2016a - pure PyTorch, official RML2016 settings; shared training rules
+dataset: rml2016a
+model:
+  name: mamca
+  length: 128
+train: {}
