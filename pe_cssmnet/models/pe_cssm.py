@@ -24,8 +24,13 @@ EPS = 1e-6
 
 
 class PECSSM(nn.Module):
-    def __init__(self, d_model=64, d_state=16, rank=16, dt_min=1e-3, dt_max=1e-1):
+    def __init__(self, d_model=64, d_state=16, rank=16, dt_min=1e-3, dt_max=1e-1, prenorm=False):
         super().__init__()
+        # prenorm (option, not in the handoff spec): the SSM reads a channel-RMS-normalized copy of x
+        # (gamma * x / rms, phase-equivariant); the residual still adds the raw x.
+        self.prenorm = prenorm
+        if prenorm:
+            self.norm_gamma = nn.Parameter(torch.ones(d_model))
         D, N, r = d_model, d_state, rank
         self.D, self.N = D, N
         self.w_u = nn.Linear(3 * D, r, bias=False)
@@ -55,6 +60,10 @@ class PECSSM(nn.Module):
     def forward(self, xr, xi):
         """xr, xi: (B, T, D). Returns (B, T, D) pair."""
         Bsz, T, D = xr.shape
+        x0r, x0i = xr, xi                                         # residual path (raw input)
+        if self.prenorm:
+            rms = torch.sqrt((xr * xr + xi * xi).mean(dim=-1, keepdim=True) + EPS)
+            xr, xi = self.norm_gamma * xr / rms, self.norm_gamma * xi / rms
         u = self.selection_inputs(xr, xi)
         q = self.w_u(u)                                           # (B, T, r)
         delta = F.softplus(self.w_delta(q))                       # (B, T, D)
@@ -80,4 +89,4 @@ class PECSSM(nn.Module):
             ys_i.append((c * hi).sum(-1) + self.d_skip * xi[:, t])
         yr = torch.stack(ys_r, dim=1)
         yi = torch.stack(ys_i, dim=1)
-        return xr + g * yr, xi + g * yi
+        return x0r + g * yr, x0i + g * yi

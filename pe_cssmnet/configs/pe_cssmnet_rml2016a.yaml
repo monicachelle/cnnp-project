@@ -1,4 +1,5 @@
 # PE-CSSMNet (proposed) on rml2016a - shared training rules from train.py DEFAULTS
+# ssm_prenorm and modrelu_bias_init: approved changes of 7 Dec 2026 (see PROGRESS.md)
 dataset: rml2016a
 model:
   name: pe_cssmnet
@@ -8,4 +9,6 @@ model:
   ssm_blocks: 2
   d_state: 16
   rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
 train: {}

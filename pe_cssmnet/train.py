@@ -2,7 +2,8 @@
 Shared training script - the SAME rules for every model (handoff section 8):
   Adam lr 1e-3, weight decay 5e-4; batch 256 on GPU (64 on CPU); max 100 epochs;
   ReduceLROnPlateau x0.5 after 5 epochs without val-loss improvement; early stopping after 15;
-  keep the best-validation checkpoint; cross-entropy; float32 (no AMP).
+  keep the best-validation checkpoint; cross-entropy; float32 (no AMP);
+  gradient-norm clipping 1.0 (added 7 Dec 2026, same for every model).
 
 Usage (from the pe_cssmnet folder):
   python train.py --config configs/cdscnn_rml2016a.yaml --seed 0
@@ -47,6 +48,7 @@ DEFAULTS = {
     "label_smoothing": 0.0,
     "normalize": "rms",          # same input normalization for every model
     "augment": None,             # "random_phase" for the CDSCNN + augmentation baseline
+    "grad_clip": 1.0,            # clip gradient norm (approved 7 Dec for every model); null = off
 }
 
 
@@ -72,7 +74,7 @@ def random_phase(x):
     return torch.stack([i * c - q * s, i * s + q * c], dim=1)
 
 
-def run_epoch(model, loader, device, criterion, optimizer=None, augment=None):
+def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, grad_clip=None):
     train = optimizer is not None
     model.train(train)
     tot, correct, n = 0.0, 0, 0
@@ -86,6 +88,8 @@ def run_epoch(model, loader, device, criterion, optimizer=None, augment=None):
             if train:
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
+                if grad_clip:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 optimizer.step()
             tot += loss.item() * len(y)
             correct += (out.argmax(1) == y).sum().item()
@@ -196,7 +200,8 @@ def main():
     for epoch in range(start, tr["max_epochs"]):
         te = time.time()
         lr = optimizer.param_groups[0]["lr"]
-        trl, tra = run_epoch(model, loaders["train"], device, criterion, optimizer, tr["augment"])
+        trl, tra = run_epoch(model, loaders["train"], device, criterion, optimizer, tr["augment"],
+                             tr["grad_clip"])
         val, vaa = run_epoch(model, loaders["val"], device, criterion)
         scheduler.step(val)
         et = time.time() - te

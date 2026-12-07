@@ -25,3 +25,7 @@ checkpoints/
 # local-only files
 dataset_inspection*.txt
 configs/paths_local.yaml
+# local-only notes and diagnostics (kept on the laptop, not pushed)
+PROGRESS.md
+docs/
+configs/diagnostics/
