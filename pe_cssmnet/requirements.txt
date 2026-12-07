@@ -1,0 +1,18 @@
+# PE-CSSMNet - Python 3.12, works on CPU (laptop) and on Colab/Kaggle GPUs.
+# 1) Install PyTorch first:
+#    laptop (CPU):      pip install torch --index-url https://download.pytorch.org/whl/cpu
+#    Colab / Kaggle:    already installed - skip
+# 2) Then:              pip install -r requirements.txt
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
+matplotlib>=3.8
+pandas>=2.1
+h5py>=3.10            # lazy reading of RML2018 (never loaded fully into RAM)
+pyyaml>=6.0           # config files
+tqdm>=4.66
+tensorboard>=2.15     # training logs
+thop>=0.1.1           # parameter and FLOP counting
+onnx>=1.16            # export for latency tests
+onnxruntime>=1.18     # CPU latency + INT8 dynamic quantization
+pytest>=8.0           # rotation / shape / parameter tests

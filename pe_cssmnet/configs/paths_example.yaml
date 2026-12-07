@@ -1,0 +1,13 @@
+# Copy this file to  configs/paths_local.yaml  and edit it for your machine.
+# paths_local.yaml is ignored by git, so every machine (laptop, Colab, Kaggle) keeps its own copy.
+# File names are filled in after we read the inspection report.
+
+data_root: "datasets"       # = pe_cssmnet/datasets on the laptop (git-ignored)
+
+files:
+  rml2016a: "RML2016.10a_dict_optimized.pkl"
+  rml2016b: "RML2016.10b.dat"
+  rml22: "RML22.01A"
+  rml2018: null          # Kaggle: /kaggle/input/radioml2018/GOLD_XYZ_OSC.0001_1024.hdf5
+
+runs_root: "runs"        # checkpoints, TensorBoard logs and result CSVs go here

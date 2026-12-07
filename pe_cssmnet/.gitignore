@@ -1,0 +1,27 @@
+# all dataset files live here, never in git
+datasets/
+# dataset file types (extra safety)
+*.pkl
+*.dat
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.tar.bz2
+*.tar.gz
+*.zip
+RML22.01A
+# environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+# run outputs (checkpoints and logs are backed up to Drive, not git)
+runs/
+outputs/
+checkpoints/
+# local-only files
+dataset_inspection*.txt
+configs/paths_local.yaml
