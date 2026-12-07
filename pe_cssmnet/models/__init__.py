@@ -6,7 +6,10 @@ def build_model(name, num_classes, **kwargs):
     if name == "cdscnn":
         from .cdscnn import build_cdscnn
         return build_cdscnn(num_classes, **kwargs)
-    # added in later days: pe_cssmnet, mdscnet, mamca
+    if name == "pe_cssmnet":
+        from .pe_cssmnet import build_pe_cssmnet
+        return build_pe_cssmnet(num_classes, **kwargs)
+    # added later: mdscnet, mamca
     raise ValueError(f"unknown model '{name}'")
 
 

@@ -1,0 +1,11 @@
+# PE-CSSMNet (proposed) on rml2016b - shared training rules from train.py DEFAULTS
+dataset: rml2016b
+model:
+  name: pe_cssmnet
+  channels: [32, 32, 48, 64]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+train: {}
