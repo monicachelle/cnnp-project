@@ -1,0 +1,7 @@
+# CDSCNN + random-phase augmentation baseline (multiply training inputs by e^{j*phi})
+dataset: rml2016a
+model:
+  name: cdscnn
+  num_blocks: 7
+train:
+  augment: random_phase

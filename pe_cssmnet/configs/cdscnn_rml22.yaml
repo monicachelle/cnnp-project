@@ -1,0 +1,6 @@
+# CDSCNN (base paper, unchanged) on rml22 - shared training rules from train.py DEFAULTS
+dataset: rml22
+model:
+  name: cdscnn
+  num_blocks: 7
+train: {}
