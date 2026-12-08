@@ -1,0 +1,14 @@
+# PE-CSSMNet wider variant w3 (69,739 params, under the 80k limit) - capacity test after the first full run
+# (seed 0: base model 56.00% vs CDSCNN 62.15%, base model underfits: train acc 58.6%)
+dataset: rml2016a
+model:
+  name: pe_cssmnet
+  channels: [32, 48, 64, 96]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+train: {}
