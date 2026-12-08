@@ -1,0 +1,7 @@
+# GPU laptop, terminal A - RML2016.10a (phase 1)
+configs/pe_cssmnet_w1_rml2016a.yaml:0
+configs/cdscnn_rml2016a.yaml:1
+configs/mdscnet_rml2016a.yaml:0
+configs/mdscnet_rml2016a.yaml:1
+configs/mdscnet_rml2016a.yaml:2
+configs/cdscnn_aug_rml2016a.yaml:0

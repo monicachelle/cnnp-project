@@ -1,0 +1,8 @@
+# GPU laptop, terminal B - RML2016.10a (phase 1)
+configs/pe_cssmnet_w3_rml2016a.yaml:0
+configs/cdscnn_rml2016a.yaml:2
+configs/mamca_rml2016a.yaml:0
+configs/mamca_rml2016a.yaml:1
+configs/mamca_rml2016a.yaml:2
+configs/cdscnn_aug_rml2016a.yaml:1
+configs/cdscnn_aug_rml2016a.yaml:2

@@ -1,0 +1,6 @@
+# GPU laptop, terminal A - RML22 baselines (phase 2)
+configs/cdscnn_rml22.yaml:0
+configs/cdscnn_rml22.yaml:1
+configs/cdscnn_rml22.yaml:2
+configs/mdscnet_rml22.yaml:0
+configs/mdscnet_rml22.yaml:1

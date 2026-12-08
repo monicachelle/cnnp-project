@@ -1,0 +1,5 @@
+# GPU laptop, terminal B - RML22 baselines (phase 2)
+configs/mdscnet_rml22.yaml:2
+configs/mamca_rml22.yaml:0
+configs/mamca_rml22.yaml:1
+configs/mamca_rml22.yaml:2
