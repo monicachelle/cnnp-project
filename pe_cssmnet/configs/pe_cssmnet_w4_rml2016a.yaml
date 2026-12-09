@@ -1,0 +1,14 @@
+# PE-CSSMNet wider variant w4 (143,243 params, ~0.43x CDSCNN) - capacity test, 9 Dec 2026
+# (base 56.00% vs CDSCNN 62.15% on 10a seed 0; base underfits: train acc 58.6%)
+dataset: rml2016a
+model:
+  name: pe_cssmnet
+  channels: [64, 96, 128, 128]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+train: {}

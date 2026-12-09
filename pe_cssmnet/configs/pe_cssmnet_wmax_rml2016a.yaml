@@ -1,0 +1,14 @@
+# PE-CSSMNet diagnostic variant wmax (344,907 params, ~= CDSCNN 335,054) - NOT a final model,
+# only tests whether the design reaches CDSCNN accuracy at equal size, 9 Dec 2026
+dataset: rml2016a
+model:
+  name: pe_cssmnet
+  channels: [112, 128, 160, 224]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+train: {}
