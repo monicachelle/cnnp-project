@@ -177,10 +177,11 @@ def main():
         optimizer.load_state_dict(ck["optimizer"])
         scheduler.load_state_dict(ck["scheduler"])
         start, best, best_epoch, wait, history = ck["epoch"], ck["best"], ck["best_epoch"], ck["wait"], ck["history"]
-        torch.set_rng_state(ck["rng_cpu"])
-        g.set_state(ck["rng_loader"])
+        # RNG states must be CPU ByteTensors (map_location=cuda moves them to the GPU -> TypeError on resume)
+        torch.set_rng_state(ck["rng_cpu"].cpu())
+        g.set_state(ck["rng_loader"].cpu())
         if device.type == "cuda" and ck.get("rng_cuda") is not None:
-            torch.cuda.set_rng_state(ck["rng_cuda"])
+            torch.cuda.set_rng_state(ck["rng_cuda"].cpu())
         print(f"RESUMED  : {start} epochs done, best val loss {best:.4f} at epoch {best_epoch}")
     elif os.path.isfile(last_p) and not args.resume:
         print("NOTE     : last.pt exists in this folder; starting fresh (use --resume to continue).")
