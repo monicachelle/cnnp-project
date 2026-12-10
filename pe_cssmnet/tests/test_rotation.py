@@ -106,3 +106,15 @@ def test_model_phase_invariant(num_classes, length):
             assert torch.allclose(out, ref, atol=ATOL), \
                 f"scores change at phi={phi:.3f}: max err {(out - ref).abs().max():.2e}"
             assert torch.equal(out.argmax(1), ref.argmax(1))
+
+
+@pytest.mark.parametrize("kw", [dict(norm="seq", pool="stats", head_hidden=64),
+                                dict(norm="batch", pool="stats", head_hidden=64)])
+def test_v2_options_phase_invariant(kw):
+    """PE-CSSMNet v2 options (10 Dec 2026) keep the class scores phase-invariant (float64)."""
+    from models.pe_cssmnet import PECSSMNet
+    torch.manual_seed(0)
+    m = PECSSMNet(11, **kw).double().eval()
+    x = torch.randn(3, 2, 128, dtype=torch.float64)
+    r, i = rotate(x[:, 0], x[:, 1], 2.0)
+    assert (m(x) - m(torch.stack([r, i], 1))).abs().max() < 1e-9

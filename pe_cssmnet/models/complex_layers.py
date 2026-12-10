@@ -77,6 +77,59 @@ class CRMSNorm(nn.Module):
         return g * re / rms, g * im / rms
 
 
+class CSeqNorm(nn.Module):
+    """gamma_c * z_c / sqrt(mean over channels AND time of |z|^2 + eps), per sample.
+
+    Unlike CRMSNorm (one scale per time step), one scale per SAMPLE keeps the amplitude envelope
+    over time (needed e.g. to tell QAM16 from QAM64). Real positive scale -> phase-equivariant.
+    """
+
+    def __init__(self, c, eps=EPS):
+        super().__init__()
+        self.gamma = nn.Parameter(torch.ones(c))
+        self.eps = eps
+
+    def forward(self, re, im):
+        rms = torch.sqrt((re * re + im * im).mean(dim=(1, 2), keepdim=True) + self.eps)
+        g = self.gamma.view(1, -1, 1)
+        return g * re / rms, g * im / rms
+
+
+class CMagBatchNorm(nn.Module):
+    """Phase-equivariant batch norm: z_c * gamma_c / sqrt(E_{batch,time} |z_c|^2 + eps).
+
+    Per-channel statistics over batch and time (like BatchNorm in the baselines), running average
+    for inference. Only a real positive scale is applied, so the layer is phase-equivariant.
+    """
+
+    def __init__(self, c, eps=1e-5, momentum=0.1):
+        super().__init__()
+        self.gamma = nn.Parameter(torch.ones(c))
+        self.register_buffer("running_ms", torch.ones(c))
+        self.eps, self.momentum = eps, momentum
+
+    def forward(self, re, im):
+        if self.training:
+            ms = (re * re + im * im).mean(dim=(0, 2))
+            with torch.no_grad():
+                self.running_ms.mul_(1 - self.momentum).add_(self.momentum * ms.detach())
+        else:
+            ms = self.running_ms
+        s = (self.gamma * torch.rsqrt(ms + self.eps)).view(1, -1, 1)
+        return re * s, im * s
+
+
+def make_cnorm(kind, c):
+    """kind: "channel" (CRMSNorm, handoff spec), "seq" (CSeqNorm) or "batch" (CMagBatchNorm)."""
+    if kind == "channel":
+        return CRMSNorm(c)
+    if kind == "seq":
+        return CSeqNorm(c)
+    if kind == "batch":
+        return CMagBatchNorm(c)
+    raise ValueError(f"unknown norm '{kind}'")
+
+
 class CAvgPool1d(nn.Module):
     """Complex average pooling (linear, so phase-equivariant)."""
 

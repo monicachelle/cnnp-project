@@ -10,15 +10,15 @@ PE-CDSC block: phase-equivariant complex depthwise separable convolution (handof
 """
 import torch.nn as nn
 
-from .complex_layers import CAvgPool1d, CConv1d, CRMSNorm, ModReLU
+from .complex_layers import CAvgPool1d, CConv1d, ModReLU, make_cnorm
 
 
 class PECDSC(nn.Module):
-    def __init__(self, cin, cout, k=5, stride=2):
+    def __init__(self, cin, cout, k=5, stride=2, norm="channel"):
         super().__init__()
         self.cdw = CConv1d(cin, cin, k, stride=stride, groups=cin)
         self.cpw = CConv1d(cin, cout, 1)
-        self.norm = CRMSNorm(cout)
+        self.norm = make_cnorm(norm, cout)
         self.act = ModReLU(cout)
         if cin == cout:
             self.skip = CAvgPool1d(stride)
