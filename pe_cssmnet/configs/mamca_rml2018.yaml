@@ -1,0 +1,7 @@
+# MAMCA baseline (arXiv 2405.11263) on rml2018 - pure PyTorch, length 1024 for RML2018; shared training rules
+# RML2018: 2% stratified subset, length 1024, 24 classes (data/rml2018.py)
+dataset: rml2018
+model:
+  name: mamca
+  length: 1024
+train: {}

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data.rml import RMLDataset, cache_dir, get_splits, load_meta  # noqa: E402
 
 ALL = ["rml2016a", "rml2016b", "rml22"]
+CHOICES = ALL + ["rml2018"]          # rml2018: subset cache built by data/rml2018.py (11 Dec 2026)
 
 
 def check(name, seed):
@@ -63,7 +64,7 @@ def check(name, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--datasets", nargs="+", default=ALL, choices=ALL)
+    ap.add_argument("--datasets", nargs="+", default=ALL, choices=CHOICES)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     results = {}

@@ -9,6 +9,9 @@ Accepted file names per dataset (the first one found is used):
             (both verified identical, 7 Dec 2026: same 220 groups, same values)
   rml2016b: RML2016.10b.dat
   rml22:    RML22.01A
+  rml2018:  GOLD_XYZ_OSC.0001_1024.hdf5 - only from an attached Kaggle dataset (pinxau1000/radioml2018),
+            never copied (21 GB): a 2% stratified subset is written straight into the cache
+            (data/rml2018.py, added 11 Dec 2026)
 
 Usage (the Kaggle notebook calls this for you):
   python scripts/fetch_data.py --data_root /kaggle/tmp_datasets --datasets rml2016a \
@@ -26,6 +29,7 @@ CANDIDATES = {
     "rml2016a": ["RML2016.10a_dict.pkl", "RML2016.10a_dict_optimized.pkl"],
     "rml2016b": ["RML2016.10b.dat"],
     "rml22": ["RML22.01A"],
+    "rml2018": ["GOLD_XYZ_OSC.0001_1024.hdf5"],
 }
 SEARCH_ROOTS = ["/kaggle/input", "/content/drive/MyDrive"]
 
@@ -65,6 +69,17 @@ def main():
         if os.path.isfile(os.path.join(args.data_root, "cache", name, "meta.json")):
             print(f"[{name}] already converted - nothing to fetch")
             chosen[name] = find_existing(name, args.data_root) or CANDIDATES[name][0]
+            continue
+        if name == "rml2018":                     # build the subset directly from the attached input
+            hits = [h for root in SEARCH_ROOTS for h in
+                    glob.glob(os.path.join(root, "**", CANDIDATES[name][0]), recursive=True)]
+            if not hits:
+                raise SystemExit("[rml2018] GOLD_XYZ_OSC.0001_1024.hdf5 not found - in Kaggle: Add Input -> "
+                                 "search 'radioml2018' (pinxau1000) -> Add")
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            from data.rml2018 import build_rml2018_subset
+            build_rml2018_subset(hits[0], args.data_root)
+            chosen[name] = CANDIDATES[name][0]
             continue
         fn = find_existing(name, args.data_root)
         if fn:

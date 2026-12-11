@@ -18,11 +18,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from data.rml import convert_to_cache, get_splits, load_meta, load_paths  # noqa: E402
 
 ALL = ["rml2016a", "rml2016b", "rml22"]
+CHOICES = ALL + ["rml2018"]          # rml2018: subset cache built by data/rml2018.py (11 Dec 2026)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--datasets", nargs="+", default=ALL, choices=ALL)
+    ap.add_argument("--datasets", nargs="+", default=ALL, choices=CHOICES)
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
