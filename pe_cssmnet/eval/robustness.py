@@ -183,6 +183,7 @@ def main():
     ap.add_argument("--subset_frac", type=float, default=1.0, help="stratified fraction of the test set")
     ap.add_argument("--threads", type=int, default=None)
     ap.add_argument("--out", default=os.path.join(ROOT, "runs", "robustness", "robustness.csv"))
+    ap.add_argument("--redo", action="store_true", help="run again even if this run is already in --out")
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -190,8 +191,18 @@ def main():
     if args.zip and not args.runs:
         ap.error("--zip needs --runs")
     items = [(r, args.zip, None) for r in args.runs] if args.zip else [(None, None, d) for d in args.run_dir]
+    done = set()  # (run, n_test) pairs already in the results file -> skipped, so a stopped job can be restarted
+    if os.path.isfile(args.out):
+        with open(args.out, newline="", encoding="utf-8") as f:
+            done = {(r["run"], r["n_test"]) for r in csv.DictReader(f)}
     for run, zp, rd in items:
         model, used, label = load_run(run, zp, rd)
+        if not args.redo:
+            ds = RMLDataset(used["config"]["dataset"], "test", int(used["seed"]), normalize=None,
+                            subset_frac=args.subset_frac)
+            if (label, str(len(ds.y))) in done:
+                print(f"{label}: already in {args.out} ({len(ds.y):,} test signals) - skipped")
+                continue
         run_tests(model, used, label, args.tests, args.subset_frac, args.out)
     print(f"\nResults appended to {args.out}")
 
