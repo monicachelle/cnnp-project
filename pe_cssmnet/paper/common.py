@@ -101,10 +101,21 @@ def text_color_on(rgba):
     return "white" if lum < 0.30 else "black"
 
 
+SHOW = os.environ.get("SHOW_RESULTS") == "1"      # set by show_results.py: open every figure in a window
+
+
 def save(fig, name):
     fig.savefig(os.path.join(OUT, name + ".pdf"))
     fig.savefig(os.path.join(OUT, name + ".png"), dpi=600)
     print("  saved", name + ".pdf / .png")
+    if SHOW:
+        import matplotlib.pyplot as plt
+        try:
+            fig.canvas.manager.set_window_title(name)
+        except Exception:
+            pass
+        print("  -> showing", name, "(close the window to continue)")
+        plt.show()
 
 
 def mean_std(v):

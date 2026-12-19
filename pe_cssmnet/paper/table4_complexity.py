@@ -47,8 +47,8 @@ def main():
               "ONNX RT\n(ms, L=128)", "Params\n(L=1024)", "MFLOPs\n(L=1024)", "PyTorch\n(ms, L=1024)",
               "ONNX RT\n(ms, L=1024)", "Train\n(s/epoch)", "Train\n(h/run)"], rows,
              notes=f"L=128: RadioML2016.10a models (11 classes); L=1024: RadioML2018.01A models (24 classes). "
-                   f"FLOPs counted with torch.utils.flop_counter (1 MAC = 2 FLOPs). Latency: mean of 500 calls after "
-                   f"100 warm-up calls on {cpu}. Training: Tesla T4, RadioML2016.10a, mean of 3 seeds. Bold = lowest.")
+                   f"FLOPs counted with torch.utils.flop_counter (1 MAC = 2 FLOPs). Latency: median of 300 calls after "
+                   f"100 warm-up calls, best of 3 rounds, on {cpu}. Training: Tesla T4, RadioML2016.10a, mean of 3 seeds. Bold = lowest.")
 
 
 if __name__ == "__main__":

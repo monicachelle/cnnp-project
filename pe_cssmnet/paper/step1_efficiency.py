@@ -4,7 +4,10 @@ Step 1 - complexity and speed of every model on every dataset (used by F8 and T4
 For the trained seed-0 model of each (model, dataset): parameters, FLOPs per signal
 (torch.utils.flop_counter; MAC = FLOPs/2), FP32 model size, and batch-1 CPU latency measured on
 THIS computer with PyTorch (1 thread) and, if installed, ONNX Runtime (1 thread).
-Latency = mean of --runs timed calls after --warmup calls. Close other programs and keep the
+Latency = median of --runs timed calls after --warmup calls, best of 3 rounds (robust to background load).
+Latency is measured once per architecture and input length: on the RadioML2016.10a model for 128-sample
+inputs (re-used for 10b and RML22, which differ only in the number of classes) and on the RadioML2018
+model for 1024-sample inputs. Parameters and FLOPs are computed for every dataset. Close other programs and keep the
 laptop plugged in while this runs (about 10-15 min with the defaults).
 Output: out/efficiency.csv
 """
@@ -45,21 +48,29 @@ def flops(model, x):
     return fc.get_total_flops()
 
 
-def timed(fn, warmup, runs):
-    for _ in range(warmup):
-        fn()
-    t = []
-    for _ in range(runs):
-        t0 = time.perf_counter()
-        fn()
-        t.append((time.perf_counter() - t0) * 1e3)
-    return statistics.mean(t), statistics.stdev(t)
+def timed(fn, warmup, runs, rounds=3):
+    """Median latency in ms. Repeated in `rounds` rounds; the lowest median is kept, because background
+    activity on a laptop can only make a call slower, never faster. Returns (median, IQR of that round)."""
+    best = None
+    for _ in range(rounds):
+        for _ in range(warmup):
+            fn()
+        t = []
+        for _ in range(runs):
+            t0 = time.perf_counter()
+            fn()
+            t.append((time.perf_counter() - t0) * 1e3)
+        q = statistics.quantiles(t, n=4)
+        cur = (statistics.median(t), q[2] - q[0])
+        if best is None or cur[0] < best[0]:
+            best = cur
+    return best
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--warmup", type=int, default=100)
-    ap.add_argument("--runs", type=int, default=500)
+    ap.add_argument("--runs", type=int, default=300)
     args = ap.parse_args()
     torch.set_flush_denormal(True)
     try:
@@ -80,24 +91,29 @@ def main():
             row["macs"] = row["flops"] / 2
             row["size_mb_fp32"] = row["params"] * 4 / 2 ** 20
             torch.set_num_threads(1)
-            with torch.no_grad():
-                row["torch_ms"], row["torch_ms_std"] = timed(lambda: model(x), args.warmup, args.runs)
-            row["onnx_ms"] = row["onnx_ms_std"] = row["onnx_mb"] = ""
-            if ort is not None:
-                with tempfile.TemporaryDirectory() as tmp:
-                    p = os.path.join(tmp, "m.onnx")
-                    try:
-                        torch.onnx.export(model, (x,), p, input_names=["iq"], output_names=["scores"],
-                                          opset_version=17, dynamo=False)
-                    except TypeError:
-                        torch.onnx.export(model, (x,), p, input_names=["iq"], output_names=["scores"],
-                                          opset_version=17)
-                    so = ort.SessionOptions()
-                    so.intra_op_num_threads = so.inter_op_num_threads = 1
-                    sess = ort.InferenceSession(p, so, providers=["CPUExecutionProvider"])
-                    xn = {"iq": x.numpy()}
-                    row["onnx_ms"], row["onnx_ms_std"] = timed(lambda: sess.run(None, xn), args.warmup, args.runs)
-                    row["onnx_mb"] = os.path.getsize(p) / 2 ** 20
+            ref = next((r for r in rows if r["dataset"] == "rml2016a" and r["model"] == m), None)
+            if ds in ("rml2016b", "rml22") and ref is not None:      # same architecture as 10a -> re-use
+                for k in ("torch_ms", "torch_ms_std", "onnx_ms", "onnx_ms_std", "onnx_mb"):
+                    row[k] = ref[k]
+            else:
+                with torch.no_grad():
+                    row["torch_ms"], row["torch_ms_std"] = timed(lambda: model(x), args.warmup, args.runs)
+                row["onnx_ms"] = row["onnx_ms_std"] = row["onnx_mb"] = ""
+                if ort is not None:
+                    with tempfile.TemporaryDirectory() as tmp:
+                        p = os.path.join(tmp, "m.onnx")
+                        try:
+                            torch.onnx.export(model, (x,), p, input_names=["iq"], output_names=["scores"],
+                                              opset_version=17, dynamo=False)
+                        except TypeError:
+                            torch.onnx.export(model, (x,), p, input_names=["iq"], output_names=["scores"],
+                                              opset_version=17)
+                        so = ort.SessionOptions()
+                        so.intra_op_num_threads = so.inter_op_num_threads = 1
+                        sess = ort.InferenceSession(p, so, providers=["CPUExecutionProvider"])
+                        xn = {"iq": x.numpy()}
+                        row["onnx_ms"], row["onnx_ms_std"] = timed(lambda: sess.run(None, xn), args.warmup, args.runs)
+                        row["onnx_mb"] = os.path.getsize(p) / 2 ** 20
             tt = [c.results(m, ds, s)["train_time_s"] for s in c.SEEDS]
             ep = [c.results(m, ds, s)["epochs_run"] for s in c.SEEDS]
             row["train_time_h"] = float(np.mean(tt)) / 3600

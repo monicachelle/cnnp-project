@@ -14,7 +14,7 @@ About 15-25 minutes (most of it is the CPU latency measurement). Afterwards, to 
 
 Outputs in `paper/out/`:
 * figures `F1 ... F9`: `.pdf` (vector, for LaTeX) and `.png` 600 dpi (for Word / slides)
-* tables `T1 ... T6`: `.tex` (LaTeX, booktabs), `.docx` (Word) and `.csv`
+* tables `T1 ... T6`: `.png` / `.pdf` image, `.tex` (LaTeX, booktabs), `.docx` (Word) and `.csv`
 * intermediate: `efficiency.csv`, `features_tsne.npz`, `equivariance_demo.npz`
 
 ## Files

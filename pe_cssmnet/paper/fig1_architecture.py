@@ -7,8 +7,10 @@ F1 - PE-CSSMNet architecture and a measured phase-equivariance demonstration.
 (b) PE-CDSC block (phase-equivariant complex depthwise-separable convolution).
 (c) PE-CSSM block (phase-equivariant complex selective state-space memory).
 (d)-(f) Measured on the trained model (10a, seed 0) with one QAM16 test signal at 18 dB rotated by
-    0, 60 and 120 degrees: (d) input I/Q samples, (e) one internal complex feature channel after the
-    PE-CSSM blocks (it rotates with the input), (f) output class probabilities (identical).
+    0, 60 and 120 degrees: (d) the in-phase component of the three inputs (they look different),
+    (e) the phase of one internal complex feature channel after the PE-CSSM blocks relative to phi = 0, at
+    every time step: it is shifted by exactly phi and its magnitude is unchanged (equivariance),
+    (f) output class probabilities (identical: invariance).
 Data for (d)-(f) come from step2_features.py (out/equivariance_demo.npz).
 """
 import numpy as np
@@ -143,19 +145,31 @@ def panels_def(fig, axd, axe, axf):
     d = np.load(c.OUT + "/equivariance_demo.npz", allow_pickle=True)
     angles = [int(a) for a in d["angles"]]
     classes = [str(x) for x in d["classes"]]
+    # (d) input: the in-phase component over time for the three rotations (they differ)
+    t = np.arange(d["x_0"].shape[1])
     for a in angles:
-        x = d[f"x_{a}"]
-        axd.scatter(x[0], x[1], s=3.5, color=ANG_COL[a], alpha=0.8, lw=0, label=f"{a}°")
-        f = d[f"feat_{a}"]
-        axe.plot(f[0], f[1], "-", lw=0.5, color=ANG_COL[a], alpha=0.45)
-        axe.plot(f[0], f[1], "o", ms=2.8, color=ANG_COL[a], label=f"{a}°")
-    for ax, t in ((axd, "(d) Input I/Q samples"), (axe, f"(e) Feature channel {int(d['channel'])} after PE-CSSM")):
-        lim = max(np.abs(ax.get_xlim()).max(), np.abs(ax.get_ylim()).max())
-        ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_aspect("equal")
-        ax.axhline(0, color="#BBBBBB", lw=0.5); ax.axvline(0, color="#BBBBBB", lw=0.5)
-        ax.set_xlabel("In-phase (Re)", fontsize=7); ax.set_ylabel("Quadrature (Im)", fontsize=7)
-        ax.tick_params(labelsize=6)
-        ax.text(0.5, -0.3, t, transform=ax.transAxes, ha="center", va="top", fontsize=8)
+        axd.plot(t, d[f"x_{a}"][0], lw=0.8, color=ANG_COL[a])
+    axd.set_xlim(0, len(t) - 1)
+    axd.set_xlabel("Sample index", fontsize=7); axd.set_ylabel("In-phase amplitude", fontsize=7)
+    axd.tick_params(labelsize=6)
+    axd.text(0.5, -0.3, "(d) Input signal (I component)", transform=axd.transAxes, ha="center", va="top", fontsize=8)
+    # (e) internal feature: phase shift relative to phi = 0 at every time step (= phi exactly) and magnitude ratio (= 1)
+    f0 = d["feat_0"][0] + 1j * d["feat_0"][1]
+    steps = np.arange(len(f0))
+    for a in angles:
+        fa = d[f"feat_{a}"][0] + 1j * d[f"feat_{a}"][1]
+        shift = np.degrees(np.angle(fa * np.conj(f0)))
+        shift = np.where(shift < -1, shift + 360, shift)
+        axe.plot(steps, shift, "o-", ms=3, lw=0.8, color=ANG_COL[a])
+        ratio = np.abs(fa) / np.abs(f0)
+        axe.text(len(f0) - 0.5, a + 9, f"magnitude ratio = {ratio.mean():.4f}", fontsize=5.6,
+                 ha="right", va="bottom", color=ANG_COL[a])
+    axe.set_yticks([0, 60, 120]); axe.set_ylim(-25, 165); axe.set_xlim(-0.5, len(f0) - 0.5)
+    axe.set_xlabel("Time step after PE-CSSM", fontsize=7)
+    axe.set_ylabel("Feature phase shift (deg)", fontsize=7)
+    axe.tick_params(labelsize=6)
+    axe.text(0.5, -0.3, f"(e) Phase of feature channel {int(d['channel'])} vs. $\\phi$ = 0", transform=axe.transAxes,
+             ha="center", va="top", fontsize=8)
     k = len(classes)
     w = 0.26
     for j, a in enumerate(angles):

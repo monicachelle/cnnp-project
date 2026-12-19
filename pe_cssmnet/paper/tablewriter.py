@@ -35,9 +35,29 @@ def _tex_escape(s):
     return "".join(rep.get(ch, ch) for ch in s)
 
 
+def print_table(caption, header, rows, notes=""):
+    """Plain-text version of the table in the terminal."""
+    head = [h.replace("\n", " ") for h in header]
+    body = [[x["t"] + (" *" if x.get("b") else "") for x in cells] for cells, _ in rows]
+    w = [max(len(r[j]) for r in [head] + body) for j in range(len(head))]
+    line = "-+-".join("-" * x for x in w)
+    print("\n" + caption)
+    print(" | ".join(h.ljust(w[j]) for j, h in enumerate(head)))
+    print(line)
+    for (cells, o), r in zip(rows, body):
+        if o.get("_rule"):
+            print(line)
+        print(" | ".join(v.ljust(w[j]) for j, v in enumerate(r)))
+    print("(* = best)" + ("   " + notes if notes else "") + "\n")
+
+
 def write(name, caption, header, rows, notes="", label=None, wide=True, col_align=None):
     rows = _split(rows)
     ncol = len(header)
+    if c.SHOW:
+        print_table(caption, header, rows)
+    from table_image import render
+    render(name, caption, header, rows, notes)            # PNG + PDF image of the table
     # ---- CSV ----
     with open(os.path.join(c.OUT, name + ".csv"), "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
@@ -182,4 +202,4 @@ def write(name, caption, header, rows, notes="", label=None, wide=True, col_alig
         p = doc.add_paragraph()
         p.add_run(notes).font.size = Pt(7)
     doc.save(os.path.join(c.OUT, name + ".docx"))
-    print(f"  saved {name}.csv / .tex / .docx")
+    print(f"  saved {name}.csv / .tex / .docx / .png / .pdf")
