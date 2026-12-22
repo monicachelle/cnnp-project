@@ -5,6 +5,7 @@ When the same run is in several zips (resumed Kaggle sessions), the zip listed L
 (it holds the finished version). The original CDSCNN+aug seed 0 is kept (the 14-Dec repeat is not used).
 Writes paper/_runs/run_sources.json = which zip every run came from (traceability).
 """
+import glob
 import json
 import os
 import re
@@ -19,14 +20,17 @@ ORDER = [  # oldest -> newest
     "10b_v2b_seed2_monisha_version4.zip", "10b_v2b_s0s1_runs_20261211_0118.zip",
     "rml22_pe_v2b_3seeds_gpu_laptop.zip", "2018_session1_raji_runs_20261211_1454.zip",
     "2018_session2_raji_runs_20261211_2244.zip", "rml22_baselines_session1_raji_partial.zip",
-    "10a_cdscnn_s0_rerun_raji_runs_20261214_1003.zip", "rml22_mamca_s0s2_session2_raji_runs_20261214_0009.zip"]
+    "10a_cdscnn_s0_rerun_raji_runs_20261214_1003.zip", "rml22_mamca_s0s2_session2_raji_runs_20261214_0009.zip",
+    "10a_v3_runs_20261222_1148.zip"]
 KEEP = ("results.json", "acc_per_snr.csv", "history.csv", "test_preds.npz", "config_used.yaml", "best.pt")
 
 
 def main():
     os.makedirs(RUNS, exist_ok=True)
     src = {}
-    for zn in ORDER:
+    # RML22 distillation run (22 Dec): picked up automatically once its zip is in runs/kaggle_zips
+    later = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ZIPS, "rml22_kd_runs_*.zip")))
+    for zn in ORDER + later:
         path = os.path.join(ZIPS, zn)
         if not os.path.isfile(path):
             print("  MISSING zip (skipped):", zn)

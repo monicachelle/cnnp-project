@@ -1,5 +1,6 @@
 """
 T3 - Statistical significance of PE-CSSMNet vs every baseline, per dataset.
+T3b - the same tests for PE-CSSMNet trained with knowledge distillation (22 Dec 2026).
 
   ΔOA            = OA(ours) - OA(baseline), mean over 3 seeds, with the 95% Welch confidence interval
                    and Cohen's d (pooled standard deviation of the 3+3 runs).
@@ -33,13 +34,13 @@ def pfmt(p):
     return "< 1e-10" if p < 1e-10 else (f"{p:.1e}" if p < 1e-3 else f"{p:.3f}")
 
 
-def main():
+def compare(ours, skip, name, caption, who):
     comps = []
     for ds, dname in c.DATASETS:
         for b in c.MODEL:
-            if b == "pe" or not c.available(b, ds):
+            if b == ours or b in skip or not c.available(b, ds) or not c.available(ours, ds):
                 continue
-            oa_p = np.array([c.results("pe", ds, s)["overall_acc"] for s in c.SEEDS])
+            oa_p = np.array([c.results(ours, ds, s)["overall_acc"] for s in c.SEEDS])
             oa_b = np.array([c.results(b, ds, s)["overall_acc"] for s in c.SEEDS])
             diff = oa_p.mean() - oa_b.mean()
             se = np.sqrt(oa_p.var(ddof=1) / 3 + oa_b.var(ddof=1) / 3)
@@ -50,14 +51,14 @@ def main():
             bs = cs = 0
             pmax = 0.0
             for s in c.SEEDS:
-                pp, y, _ = c.preds("pe", ds, s)
+                pp, y, _ = c.preds(ours, ds, s)
                 pb, yb, _ = c.preds(b, ds, s)
                 assert np.array_equal(y, yb), "test sets differ"
                 okp, okb = pp == y, pb == y
                 bb, cc = int(np.sum(okp & ~okb)), int(np.sum(~okp & okb))
                 bs, cs = bs + bb, cs + cc
                 pmax = max(pmax, stats.binomtest(bb, bb + cc, 0.5).pvalue if bb + cc else 1.0)
-            ra = [c.results("pe", ds, s)["acc_per_snr"] for s in c.SEEDS]
+            ra = [c.results(ours, ds, s)["acc_per_snr"] for s in c.SEEDS]
             rb = [c.results(b, ds, s)["acc_per_snr"] for s in c.SEEDS]
             keys = sorted(ra[0], key=int)
             ca = np.mean([[r[k] for k in keys] for r in ra], 0)
@@ -82,19 +83,29 @@ def main():
                  f"{x['wins']}/{x['nsnr']}", pfmt(x["p_w_h"]),
                  {"t": verdict, "b": verdict == "better"}]
         rows.append(cells + ([{"_rule": True}] if first and i else []))
-    tw.write("T3_significance",
-             "TABLE III. Statistical comparison of PE-CSSMNet with each baseline (3 seeds; Holm-corrected p-values)",
+    tw.write(name, caption,
              ["Dataset", "Comparison", "ΔOA\n(pp)", "95% CI of ΔOA\n(Welch)", "Cohen's\nd",
               "McNemar b / c\n(sum of 3 seeds)", "McNemar p\n(max seed, Holm)", "SNR levels\nours better",
               "Wilcoxon p\n(SNR, Holm)", "Verdict"], rows,
-             notes="ΔOA = OA(PE-CSSMNet) − OA(baseline) in percentage points. b = test signals only PE-CSSMNet "
-                   "classifies correctly, c = only the baseline. McNemar: exact test per seed on identical test sets, "
+             notes=f"ΔOA = OA({who}) − OA(compared model) in percentage points. b = test signals only {who} "
+                   "classifies correctly, c = only the compared model. McNemar: exact test per seed on identical test sets, "
                    "largest p of the 3 seeds. Wilcoxon: signed-rank test over the per-SNR accuracies (seed means). "
                    "Holm-Bonferroni correction over all rows per test. Verdict 'better'/'worse' when both corrected "
                    "p < 0.05; n.s. = not significant.")
     for x in comps:
         print(f"  {x['ds']:9s} vs {x['b']:7s} Δ {x['diff']:+.2f} [{x['lo']:+.2f},{x['hi']:+.2f}] "
               f"McN {pfmt(x['p_mc_h'])}  Wil {pfmt(x['p_w_h'])}  wins {x['wins']}/{x['nsnr']}")
+
+
+def main():
+    compare("pe", ("kd",), "T3_significance",
+            "TABLE III. Statistical comparison of PE-CSSMNet with each baseline (3 seeds; Holm-corrected p-values)",
+            "PE-CSSMNet")
+    if c.available("kd", "rml2016a"):          # distilled model: own table, own Holm family (T3 is unchanged)
+        print("  -- PE-CSSMNet + knowledge distillation")
+        compare("kd", (), "T3b_significance_KD",
+                "TABLE III(b). Statistical comparison of PE-CSSMNet with knowledge distillation (3 seeds)",
+                "PE-CSSMNet+KD")
 
 
 if __name__ == "__main__":

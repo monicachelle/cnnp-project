@@ -56,7 +56,7 @@ def draw(ax, mat, classes, cmap, norm, fmt, title, show_y):
 def main():
     c.setup_style()
     classes = c.results("pe", DS, 0)["classes"]
-    keys = [m for m in c.MODEL if c.available(m, DS)]
+    keys = [m for m in c.MODEL if c.available(m, DS) and m != "kd"]     # 5 panels + difference
     fig, axes = plt.subplots(2, 3, figsize=(7.16, 5.35))
     from matplotlib.colors import Normalize
     seq = Normalize(0, 100)

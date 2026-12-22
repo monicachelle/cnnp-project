@@ -1,0 +1,20 @@
+# 22 Dec 2026: v2b architecture unchanged + distillation from CDSCNN trained on RML22 (same seed)
+dataset: rml22
+model:
+  name: pe_cssmnet
+  channels: [32, 32, 48, 64]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+  norm: batch
+  pool: stats
+  head_hidden: 64
+train:
+  distill:
+    teacher: teachers/cdscnn_rml22/seed{seed}.pt
+    alpha: 0.5
+    temperature: 2.0

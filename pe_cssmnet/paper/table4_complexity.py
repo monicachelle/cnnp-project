@@ -17,7 +17,7 @@ def main():
     with open(c.OUT + "/efficiency.csv") as f:
         for r in csv.DictReader(f):
             eff[(r["dataset"], r["model"])] = r
-    keys = [m for m in c.MODEL if m != "aug"]
+    keys = [m for m in c.MODEL if m not in c.CONTROLS]
     cols = []
     for m in keys:
         a, b = eff[("rml2016a", m)], eff[("rml2018", m)]
@@ -48,7 +48,8 @@ def main():
               "ONNX RT\n(ms, L=1024)", "Train\n(s/epoch)", "Train\n(h/run)"], rows,
              notes=f"L=128: RadioML2016.10a models (11 classes); L=1024: RadioML2018.01A models (24 classes). "
                    f"FLOPs counted with torch.utils.flop_counter (1 MAC = 2 FLOPs). Latency: median of 300 calls after "
-                   f"100 warm-up calls, best of 3 rounds, on {cpu}. Training: Tesla T4, RadioML2016.10a, mean of 3 seeds. Bold = lowest.")
+                   f"100 warm-up calls, best of 3 rounds, on {cpu}; weights below 1e-30 set to 0 before timing. Training: Tesla T4, RadioML2016.10a, mean of 3 seeds. Bold = lowest. "
+                   f"PE-CSSMNet+KD is the same network as PE-CSSMNet (same size and speed).")
 
 
 if __name__ == "__main__":

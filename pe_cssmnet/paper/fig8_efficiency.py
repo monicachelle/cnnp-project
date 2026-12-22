@@ -20,6 +20,8 @@ def main():
     with open(c.OUT + "/efficiency.csv") as f:
         for r in csv.DictReader(f):
             eff[(r["dataset"], r["model"])] = r
+            if r["model"] == "pe":                      # distillation does not change the network
+                eff[(r["dataset"], "kd")] = r
     fig, axes = plt.subplots(2, 2, figsize=(7.16, 5.4))
     for i, (ds, title) in enumerate(c.DATASETS):
         ax = axes.flat[i]
@@ -36,9 +38,9 @@ def main():
             pts.append((int(e["params"]), oa, m, float(e["torch_ms"]), float(e["flops"]) / 1e6))
         ys = [q[1] for q in pts]
         span = max(max(ys) - min(ys), 2)
-        ax.set_ylim(min(ys) - 0.45 * span, max(ys) + 0.45 * span)
+        ax.set_ylim(min(ys) - 0.45 * span, max(ys) + (0.60 if ds == "rml2016a" else 0.45) * span)
         ax.set_xscale("log")
-        ax.set_xlim(1.2e4, 3e6)
+        ax.set_xlim(*((3e3, 6e6) if ds == "rml2016a" else (1.2e4, 3e6)))
         fig.canvas.draw()
         # label placement: try right, left, then below/above on both sides; a candidate is rejected when
         # its box (W x LABEL_H points) overlaps another marker or an already placed label
@@ -56,9 +58,9 @@ def main():
         for p, oa, m, ms, mf in sorted(pts, key=lambda q: -q[1]):
             xd, yd = disp[m]
             W = 3.05 * max(len(c.MODEL[m]["label"]), len(f"{mf:.1f} MFLOPs · {ms:.1f} ms"))
-            for side, dy in [(1, 0), (-1, 0), (1, -18), (-1, -18), (1, 18), (-1, 18), (1, -32), (-1, -32), (1, 32), (-1, 32)]:
+            for side, dy in ([(-1, 0)] if m == "mdsc" else []) + [(1, 0), (-1, 0), (1, -18), (-1, -18), (1, 18), (-1, 18), (1, -32), (-1, -32), (1, 32), (-1, 32)]:
                 x0 = xd + 9 if side > 0 else xd - 9 - W
-                if free(x0, yd + dy):
+                if free(x0, yd + dy) or (ds == "rml2016a" and m == "mdsc"):   # fixed: left of the marker
                     break
             else:
                 side, dy = 1, 0

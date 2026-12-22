@@ -24,7 +24,7 @@ Outputs in `paper/out/`:
 | step1_efficiency.py | params, FLOPs, CPU latency (PyTorch, ONNX Runtime) -> `out/efficiency.csv` |
 | step2_features.py | t-SNE features and the phase-equivariance demo (needs `datasets/cache/rml2016a`) |
 | fig1 ... fig9 | F1 architecture, F2 accuracy vs SNR, F3 confusion matrices, F4 t-SNE, F5 phase, F6 CFO, F7 multipath, F8 accuracy/params/latency, F9 ablation |
-| table1 ... table6 | T1 datasets + setup, T2 main results, T3 significance, T4 complexity, T5 robustness, T6 ablation |
+| table1 ... table6 | T1 datasets + setup, T2 main results, T3 significance (T3b: the distilled model), T4 complexity, T5 robustness, T6 ablation |
 | common.py | paths, model names/colours/markers, IEEE style (Times New Roman, 8-9 pt) |
 | tablewriter.py | writes each table as CSV + LaTeX + Word |
 | captions.md | draft captions for the paper |

@@ -15,7 +15,7 @@ from models.complex_layers import rotate  # noqa: E402
 from models.pe_cssmnet_v3 import PEMSBlock  # noqa: E402
 
 NEW = {"pe_cssmnet_v3_rml2016a": 71_819, "pe_cssmnet_v3_kd_rml2016a": 71_819,
-       "pe_cssmnet_v2b_kd_rml2016a": 59_531, "pe_cssmnet_v2b_nossm_rml2016a": 43_659}
+       "pe_cssmnet_v2b_kd_rml2016a": 59_531, "pe_cssmnet_v2b_kd_rml22": 59_531, "pe_cssmnet_v2b_nossm_rml2016a": 43_659}
 
 
 def from_config(name, classes=11):
@@ -64,11 +64,14 @@ def test_kd_loss():
     assert torch.allclose(kd_loss(s, torch.randn(8, 11), ce, 0.0, 2.0), ce)      # alpha 0 -> plain training
 
 
-def test_teachers():
-    files = sorted(glob.glob(os.path.join(ROOT, "teachers", "cdscnn_aug_rml2016a", "seed*.pt")))
+@pytest.mark.parametrize("folder,dataset", [("cdscnn_aug_rml2016a", "rml2016a"), ("cdscnn_rml22", "rml22")])
+def test_teachers(folder, dataset):
+    files = sorted(glob.glob(os.path.join(ROOT, "teachers", folder, "seed*.pt")))
     assert len(files) == 3
     for s, p in enumerate(files):
         c = torch.load(p, map_location="cpu", weights_only=True)["classes"]
-        load_teacher(p, "rml2016a", s, c, "cpu")
+        load_teacher(p, dataset, s, c, "cpu")
         with pytest.raises(ValueError):
-            load_teacher(p, "rml2016a", s + 1, c, "cpu")          # wrong seed must be refused
+            load_teacher(p, dataset, s + 1, c, "cpu")             # wrong seed must be refused
+        with pytest.raises(ValueError):
+            load_teacher(p, "rml2016b", s, c, "cpu")              # wrong dataset must be refused

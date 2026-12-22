@@ -11,6 +11,8 @@ input, and (f) output probabilities, which are identical.
 (d) RadioML2018.01A (2% subset). Curves: mean of three seeds; shaded bands: ±1 standard deviation. Insets
 zoom into the high-SNR region (dotted rectangles). Overall accuracies are given in each panel.
 
+PE-CSSMNet+KD: PE-CSSMNet trained with knowledge distillation (teacher: CDSCNN+aug).
+
 **Fig. 3.** Confusion matrices on RadioML2016.10a at −4 dB (three seeds pooled, rows normalised to 100%):
 (a) PE-CSSMNet, (b) CDSCNN, (c) CDSCNN with random-phase augmentation, (d) MDSCNet, (e) MAMCA, and
 (f) difference PE-CSSMNet − CDSCNN in percentage points.
@@ -31,4 +33,5 @@ zoom into the high-SNR region (dotted rectangles). Overall accuracies are given 
 and batch-1 CPU latency (one thread).
 
 **Fig. 9.** Design evolution of PE-CSSMNet on RadioML2016.10a (mean ± std; hollow markers: one seed).
-Dashed lines: CDSCNN and MDSCNet.
+Blue: v2b without the memory blocks and with extra multi-scale blocks. Brown: v2b trained with knowledge
+distillation (teacher: CDSCNN+aug, same seed). Vertical lines: CDSCNN and MDSCNet.

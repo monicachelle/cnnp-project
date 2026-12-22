@@ -2,7 +2,7 @@
 T2 - Main results on the four datasets: mean ± sample std over the 3 seeds.
 Columns: OA, macro precision / recall / F1, Cohen's kappa (from the saved predictions), accuracy at
 SNR >= 0 and < 0 dB, peak accuracy of the seed-averaged SNR curve (and its SNR), minimum validation loss,
-parameters. Best value per dataset in bold, second best underlined (CDSCNN+aug is a control: not ranked).
+parameters. Best value per dataset in bold, second best underlined (c.CONTROLS are not ranked).
 """
 import numpy as np
 from sklearn.metrics import cohen_kappa_score
@@ -46,7 +46,7 @@ def collect():
                     row[k] = c.mean_std(v[k])
             rows.append(row)
     for ds, _ in c.DATASETS:
-        grp = [r for r in rows if r["ds"] == ds and r["key"] != "aug"]
+        grp = [r for r in rows if r["ds"] == ds and r["key"] not in c.CONTROLS]
         for k, _, hib in METRICS:
             if hib is None:
                 continue
@@ -72,7 +72,7 @@ def main():
     out = []
     for i, r in enumerate(rows):
         first = i == 0 or rows[i - 1]["ds"] != r["ds"]
-        cells = [r["dataset"] if first else "", c.MODEL[r["key"]]["label"] + (" †" if r["key"] == "aug" else "")]
+        cells = [r["dataset"] if first else "", c.MODEL[r["key"]]["label"] + c.CONTROLS.get(r["key"], "")]
         for k, *_ in METRICS:
             rk = r.get("rank", {}).get(k)
             cells.append({"t": fmt(r, k), "b": rk == 0, "u": rk == 1})
@@ -86,7 +86,8 @@ def main():
              "TABLE II. Performance comparison on four benchmark datasets (mean ± standard deviation over 3 seeds)",
              ["Dataset", "Method"] + [lab for _, lab, _ in METRICS], out,
              notes="Bold = best, underlined = second best per dataset. † CDSCNN+aug (CDSCNN trained with random-phase "
-                   "augmentation) is a control on RadioML2016.10a and is not ranked. OA = overall accuracy over all SNRs; "
+                   "augmentation) is a control and is not ranked. ‡ PE-CSSMNet+KD: the same network trained with knowledge "
+                   "distillation from CDSCNN+aug or CDSCNN; the baselines were not distilled, so it is not ranked. OA = overall accuracy over all SNRs; "
                    "recall equals OA because every test class is balanced. Peak acc. = highest per-SNR accuracy of the "
                    "seed-averaged curve and the SNR where it occurs. Shaded = proposed model.")
 

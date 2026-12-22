@@ -30,6 +30,7 @@ DS_SHORT = {"rml2016a": "10a", "rml2016b": "10b", "rml22": "RML22", "rml2018": "
 # key, run-folder prefix, label, colour (Okabe-Ito, colour-blind safe), marker, line style, filled marker
 MODELS = [
     ("pe",     "pe_cssmnet_v2b", "PE-CSSMNet (ours)", "#D55E00", "o", "-",  True),
+    ("kd",     "pe_cssmnet_v2b_kd", "PE-CSSMNet+KD (ours)", "#8C510A", "P", "--", True),
     ("cdscnn", "cdscnn",         "CDSCNN",            "#0072B2", "s", "-",  False),
     ("aug",    "cdscnn_aug",     "CDSCNN+aug",        "#56B4E9", "s", "--", False),
     ("mdsc",   "mdscnet",        "MDSCNet",           "#009E73", "^", "-",  False),
@@ -37,6 +38,9 @@ MODELS = [
 ]
 MODEL = {m[0]: dict(zip(("key", "prefix", "label", "color", "marker", "ls", "filled"), m)) for m in MODELS}
 SEEDS = (0, 1, 2)
+# Trained with something the baselines do not get (extra augmentation / a teacher): shown, marked, never ranked.
+#   aug = CDSCNN + random-phase augmentation;  kd = PE-CSSMNet v2b + distillation from CDSCNN+aug (22 Dec 2026)
+CONTROLS = {"aug": " †", "kd": " ‡"}
 GREY = "#7F7F7F"
 
 
@@ -47,6 +51,14 @@ def run_dir(model_key, ds, seed, prefix=None):
 
 def available(model_key, ds):
     return all(os.path.isfile(os.path.join(run_dir(model_key, ds, s), "results.json")) for s in SEEDS)
+
+
+def only_on(m):
+    """Legend note for a control that was not run on every dataset, e.g. ' (10a only)'."""
+    if m not in CONTROLS:
+        return ""
+    have = [DS_SHORT[ds] for ds, _ in DATASETS if available(m, ds)]
+    return "" if len(have) == len(DATASETS) else f" ({', '.join(have)} only)"
 
 
 def results(model_key, ds, seed, prefix=None):

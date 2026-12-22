@@ -9,6 +9,8 @@ Latency is measured once per architecture and input length: on the RadioML2016.1
 inputs (re-used for 10b and RML22, which differ only in the number of classes) and on the RadioML2018
 model for 1024-sample inputs. Parameters and FLOPs are computed for every dataset. Close other programs and keep the
 laptop plugged in while this runs (about 10-15 min with the defaults).
+Weights below 1e-30 are set to 0 first (22 Dec 2026, see zero_tiny_weights): they slowed down CDSCNN 5-10 times,
+so the CDSCNN latencies measured on 18-19 Dec are not valid.
 Output: out/efficiency.csv
 """
 import argparse
@@ -39,6 +41,31 @@ def load_trained(model_key, ds, prefix=None):
     state = torch.load(os.path.join(d, "best.pt"), map_location="cpu", weights_only=False)
     model.load_state_dict(state["model"])
     return model.eval(), n_cls, int(cfg.get("length", 128) or 128)
+
+
+TINY = 1e-30      # weights below this size cannot change any output
+
+
+@torch.no_grad()
+def zero_tiny_weights(model, x):
+    """Set weights smaller than TINY to exactly 0 before timing; returns the share of such parameters.
+
+    Training with weight decay leaves many weights near 1e-40 ("subnormal" numbers; about 80% of the
+    CDSCNN weights on RadioML2016.10a). A CPU handles them 5-10 times slower than normal numbers, so the
+    timing would measure this artefact and not the network. The output is checked to stay the same.
+    """
+    torch.set_flush_denormal(False)        # otherwise these weights already look like 0 and are not found
+    ref = model(x)
+    n = tot = 0
+    for p in model.parameters():
+        t = (p != 0) & (p.abs() < TINY)
+        n, tot = n + int(t.sum()), tot + p.numel()
+        p[t] = 0.0
+    for b in model.buffers():
+        if b.is_floating_point():
+            b[b.abs() < TINY] = 0.0
+    assert torch.allclose(model(x), ref, atol=1e-5, rtol=1e-5), "zeroing tiny weights changed the output"
+    return n / tot
 
 
 def flops(model, x):
@@ -81,11 +108,12 @@ def main():
     rows = []
     for ds, _ in c.DATASETS:
         for m in c.MODEL:
-            if not c.available(m, ds):
+            if m == "kd" or not c.available(m, ds):      # kd = same network as pe, same size and speed
                 continue
             model, n_cls, _ = load_trained(m, ds)
             length = 1024 if ds == "rml2018" else 128
             x = torch.randn(1, 2, length)
+            tiny = zero_tiny_weights(model, x)
             row = {"dataset": ds, "model": m, "label": c.MODEL[m]["label"], "classes": n_cls, "length": length,
                    "params": count_params(model), "flops": flops(model, x)}
             row["macs"] = row["flops"] / 2
@@ -96,6 +124,7 @@ def main():
                 for k in ("torch_ms", "torch_ms_std", "onnx_ms", "onnx_ms_std", "onnx_mb"):
                     row[k] = ref[k]
             else:
+                torch.set_flush_denormal(True)       # again for every model: ONNX Runtime can switch it off
                 with torch.no_grad():
                     row["torch_ms"], row["torch_ms_std"] = timed(lambda: model(x), args.warmup, args.runs)
                 row["onnx_ms"] = row["onnx_ms_std"] = row["onnx_mb"] = ""
@@ -119,10 +148,12 @@ def main():
             row["train_time_h"] = float(np.mean(tt)) / 3600
             row["epochs"] = float(np.mean(ep))
             row["s_per_epoch"] = float(np.sum(tt) / np.sum(ep))
+            row["tiny_weight_share"] = tiny
             row["cpu"] = platform.processor() or platform.machine()
             rows.append(row)
             print(f"  {ds:9s} {row['label']:18s} params {row['params']:>8,}  MFLOPs {row['flops']/1e6:8.2f}  "
-                  f"torch {row['torch_ms']:.2f} ms" + (f"  onnx {row['onnx_ms']:.2f} ms" if row["onnx_ms"] != "" else ""))
+                  f"torch {row['torch_ms']:.2f} ms" + (f"  onnx {row['onnx_ms']:.2f} ms" if row["onnx_ms"] != "" else "")
+                  + f"  (weights ~0: {100 * tiny:.0f}%)")
     with open(os.path.join(c.OUT, "efficiency.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

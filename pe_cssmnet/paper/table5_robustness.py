@@ -2,7 +2,7 @@
 T5 - Robustness to channel impairments (RadioML2016.10a and 10b, full test sets for 10a, 25% for 10b),
 from runs/robustness/robustness.csv (eval/robustness.py). Mean over 3 seeds; worst phase = mean over seeds of
 the lowest accuracy among the 13 angles 0-180 deg; drop = worst phase - clean; spread = max - min over angles.
-Best value per column and dataset in bold (CDSCNN+aug is a control and not ranked).
+Best value per column and dataset in bold (c.CONTROLS are not ranked).
 """
 import common as c
 import robust_data as rd
@@ -25,13 +25,13 @@ def main():
                            spread=g("phase_spread", "-"), rand=g("phase_deg", "random"), cfo1=g("cfo", "0.001"),
                            cfo2=g("cfo", "0.002"), cfo5=g("cfo", "0.005"), cfo10=g("cfo", "0.01"),
                            flat=g("multipath", "flat"), t3=g("multipath", "3tap"), t5=g("multipath", "5tap"))
-        ranked = [m for m in vals if m != "aug"]
+        ranked = [m for m in vals if m not in c.CONTROLS]
         best = {k: (min if k == "spread" else max)(vals[m][k] for m in ranked) for k, _ in COLS}
         for j, (m, v) in enumerate(vals.items()):
-            cells = [dict(c.DATASETS)[ds] if j == 0 else "", c.MODEL[m]["label"] + (" †" if m == "aug" else "")]
+            cells = [dict(c.DATASETS)[ds] if j == 0 else "", c.MODEL[m]["label"] + c.CONTROLS.get(m, "")]
             for k, _ in COLS:
                 t = f"{v[k]:+.2f}" if k == "drop" else f"{v[k]:.2f}"
-                cells.append({"t": t, "b": m != "aug" and abs(v[k] - best[k]) < 1e-9})
+                cells.append({"t": t, "b": m not in c.CONTROLS and abs(v[k] - best[k]) < 1e-9})
             opts = {}
             if m == "pe":
                 opts["_shade"] = True
@@ -45,7 +45,8 @@ def main():
                    "CFO in cycles/sample. Fading: random complex gain (flat) or exponential-power Rayleigh channels with "
                    "3 (τ = 1 sample) and 5 (τ = 2 samples) taps, channel seed 2026. Impairments are applied before RMS "
                    "normalisation. RadioML2016.10b: 25% stratified sample of the test set (60,000 signals). "
-                   "† control (CDSCNN trained with random-phase augmentation), not ranked. Bold = best.")
+                   "† CDSCNN trained with random-phase augmentation; ‡ PE-CSSMNet trained with knowledge distillation "
+                   "(teacher: CDSCNN+aug). Both are controls and not ranked. Bold = best.")
 
 
 if __name__ == "__main__":

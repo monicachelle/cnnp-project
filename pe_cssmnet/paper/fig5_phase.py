@@ -28,7 +28,7 @@ def main():
             ax.fill_between(x, mu - sd, mu + sd, color=c.MODEL[m]["color"], alpha=0.15, lw=0)
             ax.plot(x, mu, label=lab, **c.line_style(m))
             lo, hi = min(lo, (mu - sd).min()), max(hi, (mu + sd).max())
-        ax.set_ylim(lo - 0.25 * (hi - lo), hi + 0.95 * (hi - lo))
+        ax.set_ylim(lo - 0.25 * (hi - lo), hi + (1.45 if ds == "rml2016a" else 0.95) * (hi - lo))
         ax.set_xlim(-5, 185)
         ax.set_xticks(range(0, 181, 30))
         ax.set_ylabel("Accuracy (%)")

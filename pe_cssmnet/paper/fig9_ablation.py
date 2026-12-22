@@ -8,6 +8,8 @@ must start at zero.
   Old design: per-time-step channel RMS norm + |mean| pooling (the handoff design), and wider versions
   v2:  per-signal norm + 5 phase-invariant statistics + 2-layer head
   v2b: batch-statistics magnitude norm + statistics head  (final model)
+  Ablations of v2b (22 Dec 2026): without the memory blocks; with two multi-scale blocks;
+  with knowledge distillation (teacher CDSCNN + random-phase augmentation, same seed); with both
 """
 import numpy as np
 import matplotlib.pyplot as plt
@@ -23,8 +25,13 @@ VARIANTS = [  # (run prefix, label, group)
     ("pe_cssmnet_v2",         "v2: per-signal norm + stats head",       "v2"),
     ("pe_cssmnet_v2b",        "v2b: batch-stat norm + stats head (final)", "v2b"),
     ("pe_cssmnet_v2bw",       "v2b, wider",                             "v2b"),
+    ("pe_cssmnet_v2b_nossm",  "v2b without PE-CSSM (memory)",           "abl"),
+    ("pe_cssmnet_v3",         "v2b + multi-scale blocks",               "abl"),
+    ("pe_cssmnet_v2b_kd",     "v2b + distillation",                     "kd"),
+    ("pe_cssmnet_v3_kd",      "v2b + multi-scale + distillation",       "kd"),
 ]
-GROUP_COLOR = {"old": c.GREY, "v2": "#E69F00", "v2b": c.MODEL["pe"]["color"]}
+GROUP_COLOR = {"old": c.GREY, "v2": "#E69F00", "v2b": c.MODEL["pe"]["color"],
+               "abl": "#0072B2", "kd": c.MODEL["kd"]["color"]}
 DS = "rml2016a"
 
 
@@ -40,7 +47,7 @@ def runs_of(prefix):
 
 def main():
     c.setup_style()
-    fig, ax = plt.subplots(figsize=(3.5, 3.7))
+    fig, ax = plt.subplots(figsize=(3.5, 4.9))
     rows = []
     for prefix, label, grp in VARIANTS:
         rs = runs_of(prefix)
@@ -59,7 +66,7 @@ def main():
     for m, ls in (("cdscnn", "--"), ("mdsc", ":")):
         v = np.mean([c.results(m, DS, s)["overall_acc"] for s in c.SEEDS])
         ax.axvline(v, color=c.MODEL[m]["color"], ls=ls, lw=0.9, zorder=2, label=f"{c.MODEL[m]['label']} ({v:.2f}%)")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.32, -0.15), ncol=2, fontsize=6.3, title="Reference (mean of 3 seeds)", title_fontsize=6.3, borderpad=0.3,
+    ax.legend(loc="upper center", bbox_to_anchor=(0.32, -0.11), ncol=2, fontsize=6.3, title="Reference (mean of 3 seeds)", title_fontsize=6.3, borderpad=0.3,
               handlelength=2.2)
     ax.set_yticks(y)
     ax.set_yticklabels([f"{r[0]}\n({r[5] / 1e3:.1f}k params)" for r in rows], fontsize=6.3)

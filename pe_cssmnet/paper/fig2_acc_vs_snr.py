@@ -71,8 +71,8 @@ for i, (ds, title) in enumerate(c.DATASETS):
 
 # one shared legend for model identity
 hs = [Line2D([], [], **{k: v for k, v in style_kw(m).items() if k != "zorder"}) for m in c.MODEL]
-fig.legend(hs, [c.MODEL[m]["label"] + (" (10a only)" if m == "aug" else "") for m in c.MODEL],
-           loc="upper center", ncol=5, bbox_to_anchor=(0.5, 1.0), handlelength=2.8, columnspacing=1.4,
-           fontsize=8, borderpad=0.4)
+fig.legend(hs, [c.MODEL[m]["label"] + (c.only_on(m)) for m in c.MODEL],
+           loc="upper center", ncol=6, bbox_to_anchor=(0.5, 1.0), handlelength=2.2, columnspacing=0.9,
+           fontsize=6.6, borderpad=0.4)
 fig.tight_layout(rect=(0, 0, 1, 0.955), h_pad=2.6, w_pad=1.2)
 c.save(fig, "F2_accuracy_vs_snr")
