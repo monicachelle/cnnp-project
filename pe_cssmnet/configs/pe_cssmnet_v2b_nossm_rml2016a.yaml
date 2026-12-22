@@ -1,0 +1,16 @@
+# Run D (22 Dec 2026): ablation, v2b without the two PE-CSSM memory blocks
+dataset: rml2016a
+model:
+  name: pe_cssmnet
+  channels: [32, 32, 48, 64]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 0
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+  norm: batch
+  pool: stats
+  head_hidden: 64
+train: {}

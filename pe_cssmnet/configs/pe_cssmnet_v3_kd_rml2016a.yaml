@@ -1,0 +1,23 @@
+# Run C (22 Dec 2026): two multi-scale blocks + distillation from CDSCNN+aug (same seed)
+dataset: rml2016a
+model:
+  name: pe_cssmnet_v3
+  channels: [32, 32, 48, 64]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+  norm: batch
+  pool: stats
+  head_hidden: 64
+  ms_blocks: 2
+  ms_k: 5
+  ms_dilations: [1, 2, 4]
+train:
+  distill:
+    teacher: teachers/cdscnn_aug_rml2016a/seed{seed}.pt
+    alpha: 0.5
+    temperature: 2.0

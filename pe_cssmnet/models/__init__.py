@@ -9,6 +9,9 @@ def build_model(name, num_classes, **kwargs):
     if name == "pe_cssmnet":
         from .pe_cssmnet import build_pe_cssmnet
         return build_pe_cssmnet(num_classes, **kwargs)
+    if name == "pe_cssmnet_v3":
+        from .pe_cssmnet_v3 import build_pe_cssmnet_v3
+        return build_pe_cssmnet_v3(num_classes, **kwargs)
     if name == "mdscnet":
         from .mdscnet import build_mdscnet
         return build_mdscnet(num_classes, **kwargs)

@@ -33,6 +33,7 @@ from torch.utils.data import DataLoader
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 from data.rml import RMLDataset  # noqa: E402
+from distill import WithTeacher, kd_loss, load_teacher, teacher_logits  # noqa: E402
 from eval.metrics import summarize  # noqa: E402
 from models import build_model, count_params  # noqa: E402
 
@@ -49,6 +50,7 @@ DEFAULTS = {
     "normalize": "rms",          # same input normalization for every model
     "augment": None,             # "random_phase" for the CDSCNN + augmentation baseline
     "grad_clip": 1.0,            # clip gradient norm (approved 7 Dec for every model); null = off
+    "distill": None,             # knowledge distillation (22 Dec, see distill.py); null = off
 }
 
 
@@ -74,17 +76,20 @@ def random_phase(x):
     return torch.stack([i * c - q * s, i * s + q * c], dim=1)
 
 
-def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, grad_clip=None):
+def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, grad_clip=None, distill=None):
     train = optimizer is not None
     model.train(train)
     tot, correct, n = 0.0, 0, 0
     with torch.set_grad_enabled(train):
-        for x, y, _ in loader:
-            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+        for batch in loader:                                    # (x, y, snr) or (x, y, snr, teacher logits)
+            x, y = batch[0].to(device, non_blocking=True), batch[1].to(device, non_blocking=True)
             if train and augment == "random_phase":
                 x = random_phase(x)
             out = model(x)
             loss = criterion(out, y)
+            if train and distill:
+                loss = kd_loss(out, batch[3].to(device, non_blocking=True), loss, distill["alpha"],
+                               distill["temperature"])
             if train:
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
@@ -153,6 +158,17 @@ def main():
     mcfg = dict(cfg["model"])
     model = build_model(mcfg.pop("name"), num_classes=len(classes), **mcfg).to(device)
     n_par = count_params(model)
+    kd = tr["distill"]
+    if kd:
+        if tr["augment"]:
+            raise SystemExit("distill and augment cannot be used together (teacher scores are computed once)")
+        path = os.path.join(ROOT, kd["teacher"].format(seed=args.seed))
+        tl = teacher_logits(load_teacher(path, ds_name, args.seed, classes, device), data["train"], device)
+        tacc = (tl.argmax(1) == data["train"].y).float().mean().item() * 100
+        print(f"Teacher  : {os.path.relpath(path, ROOT)} (accuracy on this training split {tacc:.2f}%), "
+              f"alpha {kd['alpha']}, T {kd['temperature']}")
+        loaders["train"] = DataLoader(WithTeacher(data["train"], tl), batch_size=bs, shuffle=True, generator=g,
+                                      num_workers=0, pin_memory=pin, drop_last=False)
     criterion = nn.CrossEntropyLoss(label_smoothing=tr["label_smoothing"])
     optimizer = torch.optim.Adam(model.parameters(), lr=tr["lr"], weight_decay=tr["weight_decay"])
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=tr["plateau_factor"],
@@ -202,7 +218,7 @@ def main():
         te = time.time()
         lr = optimizer.param_groups[0]["lr"]
         trl, tra = run_epoch(model, loaders["train"], device, criterion, optimizer, tr["augment"],
-                             tr["grad_clip"])
+                             tr["grad_clip"], kd)
         val, vaa = run_epoch(model, loaders["val"], device, criterion)
         scheduler.step(val)
         et = time.time() - te
