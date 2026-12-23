@@ -64,7 +64,8 @@ def test_kd_loss():
     assert torch.allclose(kd_loss(s, torch.randn(8, 11), ce, 0.0, 2.0), ce)      # alpha 0 -> plain training
 
 
-@pytest.mark.parametrize("folder,dataset", [("cdscnn_aug_rml2016a", "rml2016a"), ("cdscnn_rml22", "rml22")])
+@pytest.mark.parametrize("folder,dataset", [("cdscnn_aug_rml2016a", "rml2016a"), ("cdscnn_rml22", "rml22"),
+                                            ("cdscnn_rml2018", "rml2018")])
 def test_teachers(folder, dataset):
     files = sorted(glob.glob(os.path.join(ROOT, "teachers", folder, "seed*.pt")))
     assert len(files) == 3

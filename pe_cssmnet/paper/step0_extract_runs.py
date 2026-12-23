@@ -28,8 +28,8 @@ KEEP = ("results.json", "acc_per_snr.csv", "history.csv", "test_preds.npz", "con
 def main():
     os.makedirs(RUNS, exist_ok=True)
     src = {}
-    # RML22 distillation run (22 Dec): picked up automatically once its zip is in runs/kaggle_zips
-    later = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ZIPS, "rml22_kd_runs_*.zip")))
+    # RML22 and RML2018 distillation runs: picked up automatically once its zip is in runs/kaggle_zips
+    later = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ZIPS, "rml2*_kd_runs_*.zip")))
     for zn in ORDER + later:
         path = os.path.join(ZIPS, zn)
         if not os.path.isfile(path):
