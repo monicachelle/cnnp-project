@@ -58,7 +58,10 @@ def only_on(m):
     if m not in CONTROLS:
         return ""
     have = [DS_SHORT[ds] for ds, _ in DATASETS if available(m, ds)]
-    return "" if len(have) == len(DATASETS) else f" ({', '.join(have)} only)"
+    miss = [DS_SHORT[ds] for ds, _ in DATASETS if DS_SHORT[ds] not in have]
+    if len(miss) == 1:
+        return f" (not {miss[0]})"
+    return f" ({', '.join(have)} only)" if miss else ""
 
 
 def results(model_key, ds, seed, prefix=None):

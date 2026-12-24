@@ -65,7 +65,7 @@ def test_kd_loss():
 
 
 @pytest.mark.parametrize("folder,dataset", [("cdscnn_aug_rml2016a", "rml2016a"), ("cdscnn_rml22", "rml22"),
-                                            ("cdscnn_rml2018", "rml2018")])
+                                            ("cdscnn_rml2018", "rml2018"), ("cdscnn_rml2016b", "rml2016b")])
 def test_teachers(folder, dataset):
     files = sorted(glob.glob(os.path.join(ROOT, "teachers", folder, "seed*.pt")))
     assert len(files) == 3
@@ -75,4 +75,4 @@ def test_teachers(folder, dataset):
         with pytest.raises(ValueError):
             load_teacher(p, dataset, s + 1, c, "cpu")             # wrong seed must be refused
         with pytest.raises(ValueError):
-            load_teacher(p, "rml2016b", s, c, "cpu")              # wrong dataset must be refused
+            load_teacher(p, "another_dataset", s, c, "cpu")              # wrong dataset must be refused

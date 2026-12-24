@@ -11,7 +11,7 @@ input, and (f) output probabilities, which are identical.
 (d) RadioML2018.01A (2% subset). Curves: mean of three seeds; shaded bands: ±1 standard deviation. Insets
 zoom into the high-SNR region (dotted rectangles). Overall accuracies are given in each panel.
 
-PE-CSSMNet+KD: PE-CSSMNet trained with knowledge distillation (teacher: CDSCNN+aug on RadioML2016.10a, CDSCNN on RML22).
+PE-CSSMNet+KD: PE-CSSMNet trained with knowledge distillation (teacher: CDSCNN+aug on RadioML2016.10a, CDSCNN on RML22 and RadioML2018.01A).
 
 **Fig. 3.** Confusion matrices on RadioML2016.10a at −4 dB (three seeds pooled, rows normalised to 100%):
 (a) PE-CSSMNet, (b) CDSCNN, (c) CDSCNN with random-phase augmentation, (d) MDSCNet, (e) MAMCA, and
