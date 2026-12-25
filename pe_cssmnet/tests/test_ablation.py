@@ -68,3 +68,37 @@ def test_invariant_variants(name, params):
     if "norot" in name:
         assert all(b.omega.abs().max() == 0 and b.omega.grad is None for b in m.ssm)
     assert rotation_change(m.double().eval()) < 1e-9              # the guarantee is kept
+
+
+def test_final_model_configs():
+    """One model design on all datasets; the no-memory ablation differs only in ssm_blocks."""
+    base = cfg("pe_cssmnet_v2b_amp_rml2016a")
+    for ds, n, length, params in (("rml2016b", 10, 128, 79_728), ("rml22", 11, 128, 79_793), ("rml2018", 24, 1024, 80_638)):
+        c = cfg(f"pe_cssmnet_v2b_amp_{ds}")
+        assert c["dataset"] == ds and c["model"] == base["model"] and c["train"] == base["train"]
+        k = dict(c["model"])
+        m = build_model(k.pop("name"), n, **k)
+        assert count_params(m) == params and m(torch.randn(2, 2, length)).shape == (2, n)
+    for ds in ("rml2016a", "rml22"):
+        c = cfg(f"pe_cssmnet_v2b_amp_nossm_{ds}")
+        assert c["dataset"] == ds and c["model"] == dict(base["model"], ssm_blocks=0)
+        k = dict(c["model"])
+        m = build_model(k.pop("name"), 11, **k)
+        assert count_params(m) == 63_921 and rotation_change(m.double().eval()) < 1e-9
+
+
+@pytest.mark.parametrize("name,params,safe", [("amp_rml2016b", 79_793, True), ("amp_rml2018", 79_793, True),
+                                              ("amp_nossm_rml2016a", 63_921, True), ("amp_nossm_rml22", 63_921, True),
+                                              ("amp_crelu_rml2016a", 79_617, False), ("amp_realssm_rml2016a", 82_353, False)])
+def test_final_model_and_its_ablations(name, params, safe):
+    torch.manual_seed(0)
+    full = cfg("pe_cssmnet_v2b_" + name)
+    c = dict(full["model"])
+    m = build_model(c.pop("name"), 11, **c)
+    assert count_params(m) == params
+    m(torch.randn(16, 2, 128)).sum().backward()
+    assert (rotation_change(m.double().eval()) < 1e-9) == safe
+    ref = cfg("pe_cssmnet_v2b_amp_rml22")                          # nothing differs except the intended option
+    diff = {k for k in {**full["model"], **ref["model"]} if full["model"].get(k) != ref["model"].get(k)}
+    assert diff == ({"ssm_blocks"} if "nossm" in name else {"act"} if "crelu" in name else {"memory"} if "real" in name else set())
+    assert full["train"] == ref["train"] == {}

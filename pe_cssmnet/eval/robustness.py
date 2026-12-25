@@ -121,8 +121,9 @@ def load_run(run=None, zip_path=None, run_dir=None):
 @torch.no_grad()
 def evaluate(model, x, y, snr, batch=512):
     pred = np.empty(len(y), np.int64)
+    dev = next(model.parameters()).device                          # CPU unless --device cuda
     for b in range(0, len(y), batch):
-        pred[b:b + batch] = model(torch.from_numpy(x[b:b + batch])).argmax(1).numpy()
+        pred[b:b + batch] = model(torch.from_numpy(x[b:b + batch]).to(dev)).argmax(1).cpu().numpy()
     ok = pred == y
     return {"acc": 100 * ok.mean(), "acc_snr_ge0": 100 * ok[snr >= 0].mean(),
             "acc_snr_lt0": 100 * ok[snr < 0].mean()}
@@ -182,6 +183,7 @@ def main():
                     choices=["phase", "cfo", "multipath"])
     ap.add_argument("--subset_frac", type=float, default=1.0, help="stratified fraction of the test set")
     ap.add_argument("--threads", type=int, default=None)
+    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="cuda = much faster on Kaggle")
     ap.add_argument("--out", default=os.path.join(ROOT, "runs", "robustness", "robustness.csv"))
     ap.add_argument("--redo", action="store_true", help="run again even if this run is already in --out")
     args = ap.parse_args()
@@ -203,7 +205,7 @@ def main():
             if (label, str(len(ds.y))) in done:
                 print(f"{label}: already in {args.out} ({len(ds.y):,} test signals) - skipped")
                 continue
-        run_tests(model, used, label, args.tests, args.subset_frac, args.out)
+        run_tests(model.to(args.device), used, label, args.tests, args.subset_frac, args.out)
     print(f"\nResults appended to {args.out}")
 
 
