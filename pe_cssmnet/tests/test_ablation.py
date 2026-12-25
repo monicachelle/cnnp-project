@@ -47,3 +47,24 @@ def test_cdscnn_teacher_same_as_method_b(ds):
     c = cfg(f"cdscnn_kd_{ds}")
     assert c["train"] == cfg(f"pe_cssmnet_v2b_kd_{ds}")["train"]
     assert c["model"]["name"] == "cdscnn" and c["model"]["num_blocks"] == 7
+
+
+def test_mdscnet_v2_matches_paper_counts():
+    assert count_params(build_model("mdscnet_v2", 11)) == 47_739
+    assert count_params(build_model("mdscnet_v2", 11, dilations_ms=[1])) == 43_483
+    for length, n in ((128, 11), (1024, 24)):
+        m = build_model("mdscnet_v2", n)
+        m(torch.randn(4, 2, length)).sum().backward()
+        assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in m.parameters())
+
+
+@pytest.mark.parametrize("name,params", [("pe_cssmnet_v2b_norot_rml2016a", 59_531), ("pe_cssmnet_v2b_amp_rml22", 79_793)])
+def test_invariant_variants(name, params):
+    torch.manual_seed(0)
+    c = dict(cfg(name)["model"])
+    m = build_model(c.pop("name"), 11, **c)
+    assert count_params(m) == params
+    m(torch.randn(16, 2, 128)).sum().backward()
+    if "norot" in name:
+        assert all(b.omega.abs().max() == 0 and b.omega.grad is None for b in m.ssm)
+    assert rotation_change(m.double().eval()) < 1e-9              # the guarantee is kept

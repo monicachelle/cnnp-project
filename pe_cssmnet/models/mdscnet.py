@@ -108,3 +108,73 @@ def build_mdscnet(num_classes, **kwargs):
         if key in kwargs:
             kwargs[key] = tuple(kwargs[key])
     return MDSCNet(num_classes=num_classes, **kwargs)
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Corrected version (25 Dec 2026), config name "mdscnet_v2". The first version above missed that the paper gives
+# the channel sizes [32, 40, 48, 56, 64] (Sec. 5.2, ablation MDSCNet-B) and draws three separate "Down" modules
+# between the four groups (Fig. 5). Still not given in the paper: blocks per group, kernel size, SE details, Down
+# details, dropout rate. They were chosen by a search so that BOTH printed parameter counts are matched EXACTLY
+# (11 classes): 47,739 for the full model and 43,483 without multi-scale. Other choices reach the same counts.
+#   stem CConv1d(1, 32, k=7) -> groups of (2, 3, 2, 1) MDSCBlocks, depthwise k=7, the last block of a group widens
+#   Down = complex depthwise convolution, k=2, stride 2; SE on the 2C real channels, ratio 32; FC on 2C features
+class RealSE(nn.Module):
+    def __init__(self, c2, r):
+        super().__init__()
+        self.fc1 = nn.Linear(c2, c2 // r, bias=False)
+        self.fc2 = nn.Linear(c2 // r, c2, bias=False)
+
+    def forward(self, x):
+        return x * torch.sigmoid(self.fc2(F.relu(self.fc1(x.mean(dim=2)))))[:, :, None]
+
+
+class MDSCNetV2(nn.Module):
+    def __init__(self, num_classes=11, channels=(32, 40, 48, 56, 64), blocks=(2, 3, 2, 1), k=7, se_ratio=32,
+                 dropout=0.5, dilations_ms=(1, 2, 4)):
+        super().__init__()
+        c0 = channels[0]
+        self.stem = CConvG(1, c0, 7)
+        self.stem_bias = nn.Parameter(torch.zeros(1, 2 * c0, 1))
+        self.stem_bn = ComplexBatchNorm1d(c0)
+        layers, cin = [], c0
+        for g, (c, n) in enumerate(zip(channels[1:], blocks)):
+            ms = g >= len(blocks) - 2
+            for j in range(n):
+                cout = c if j == n - 1 else cin
+                b = MDSCBlock(cin, cout, k, dilations_ms if ms else (1,))
+                if ms:
+                    b.se = RealSE(2 * cout, se_ratio)
+                layers.append(b)
+                cin = cout
+            if g < len(blocks) - 1:
+                layers.append(CDown(cin))
+        self.blocks = nn.Sequential(*layers)
+        self.drop = nn.Dropout(dropout)
+        self.fc = nn.Linear(2 * cin, num_classes)
+
+    def features(self, x):
+        x = F.relu(self.stem_bn(self.stem(x) + self.stem_bias))
+        return self.blocks(x).mean(dim=2)
+
+    def forward(self, x):
+        return self.fc(self.drop(self.features(x)))
+
+
+class CDown(nn.Module):
+    """Complex depthwise convolution, kernel 2, stride 2, no padding (halves the length)."""
+
+    def __init__(self, c):
+        super().__init__()
+        self.re = nn.Conv1d(c, c, 2, 2, groups=c, bias=False)
+        self.im = nn.Conv1d(c, c, 2, 2, groups=c, bias=False)
+
+    def forward(self, x):
+        xr, xi = split_ri(x)
+        return merge_ri(self.re(xr) - self.im(xi), self.re(xi) + self.im(xr))
+
+
+def build_mdscnet_v2(num_classes, **kwargs):
+    for key in ("channels", "blocks", "dilations_ms"):
+        if key in kwargs:
+            kwargs[key] = tuple(kwargs[key])
+    return MDSCNetV2(num_classes=num_classes, **kwargs)

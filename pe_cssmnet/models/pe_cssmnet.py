@@ -26,6 +26,7 @@ Everything before the modulus is phase-equivariant, so the class scores are phas
 import torch
 import torch.nn as nn
 
+from .amp_branch import AmpBranch
 from .complex_layers import CConv1d, ModReLU, cmag, make_cnorm, rms_normalize_input
 from .pe_ablation import CReLU, RealSSM
 from .pe_cdsc import PECDSC
@@ -36,10 +37,13 @@ class PECSSMNet(nn.Module):
     def __init__(self, num_classes=11, channels=(32, 32, 48, 64), stem_k=7, block_k=5,
                  ssm_blocks=2, d_state=16, rank=16, pool="complex_mean",
                  ssm_prenorm=True, modrelu_bias_init=-0.5, norm="channel", head_hidden=0,
-                 head_dropout=0.3, act="modrelu", memory="complex"):
+                 head_dropout=0.3, act="modrelu", memory="complex", rotation=True,
+                 amp_branch=False):
         super().__init__()
         # act="crelu" and memory="real" are for the ablation study only (pe_ablation.py); they break the
         # phase guarantee. The defaults are the main model.
+        # rotation=False (ablation): omega fixed at 0, the memory only decays. Still phase-equivariant.
+        # amp_branch=True (trial): extra phase-invariant amplitude branch, see amp_branch.py.
         assert act in ("modrelu", "crelu") and memory in ("complex", "real")
         # pool: "complex_mean" = |mean_t z| (handoff spec), "mag_mean" = mean_t |z|, "both" = concat of the two.
         # All three are phase-invariant.
@@ -56,7 +60,15 @@ class PECSSMNet(nn.Module):
                                      PECDSC(c2, c3, block_k, norm=norm)])
         SSM = PECSSM if memory == "complex" else RealSSM
         self.ssm = nn.ModuleList([SSM(c3, d_state, rank, prenorm=ssm_prenorm) for _ in range(ssm_blocks)])
+        if not rotation:
+            assert memory == "complex"
+            for blk in self.ssm:
+                nn.init.zeros_(blk.omega)
+                blk.omega.requires_grad_(False)
         n_feat = {"both": 2 * c3, "stats": 5 * c3}.get(pool, c3)
+        self.amp = AmpBranch() if amp_branch else None
+        if amp_branch:
+            n_feat += AmpBranch.dim
         if head_hidden:
             self.classifier = nn.Sequential(nn.Linear(n_feat, head_hidden), nn.ReLU(),
                                             nn.Dropout(head_dropout), nn.Linear(head_hidden, num_classes))
@@ -85,6 +97,10 @@ class PECSSMNet(nn.Module):
 
     def features(self, x):
         """Phase-invariant feature vector fed to the classifier (also used for t-SNE plots)."""
+        f = self.main_features(x)
+        return f if self.amp is None else torch.cat([f, self.amp(x)], dim=1)
+
+    def main_features(self, x):
         re, im = self.sequence(x)
         if self.pool == "stats":
             return self.stats_features(re, im)

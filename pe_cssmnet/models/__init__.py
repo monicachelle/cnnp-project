@@ -15,6 +15,9 @@ def build_model(name, num_classes, **kwargs):
     if name == "mdscnet":
         from .mdscnet import build_mdscnet
         return build_mdscnet(num_classes, **kwargs)
+    if name == "mdscnet_v2":
+        from .mdscnet import build_mdscnet_v2
+        return build_mdscnet_v2(num_classes, **kwargs)
     if name == "mamca":
         from .mamca_torch import build_mamca
         return build_mamca(num_classes, **kwargs)

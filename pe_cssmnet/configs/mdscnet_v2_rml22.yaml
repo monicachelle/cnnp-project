@@ -1,0 +1,5 @@
+# MDSCNet baseline (Symmetry 2026) on rml22, corrected channel sizes (25 Dec 2026); shared training rules
+dataset: rml22
+model:
+  name: mdscnet_v2
+train: {}

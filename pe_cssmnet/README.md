@@ -28,8 +28,8 @@ PE-CSSMNet is built so that this problem cannot happen:
 * **Selective state-space memory.** A complex, Mamba-style state-space block gives the network a memory
   of how the signal evolves over time. The input-dependent parts of that memory use only rotation-invariant
   quantities, so the equivariance is preserved.
-* **Small and fast.** About 60k parameters and 2.9 MFLOPs per 128-sample signal, compared with 335k
-  parameters and 37 MFLOPs for CDSCNN.
+* **Small and fast.** About 60k parameters and 3.9 M operations per 128-sample signal, compared with 335k
+  parameters and 38.8 M operations for CDSCNN (all counted with `eval/count_ops.py`).
 
 ## How it works
 
@@ -68,8 +68,9 @@ What the numbers say, honestly:
   of all models.
 * Under a **carrier frequency offset** of 5·10⁻³ cycles/sample on 10b, it keeps 50.1% against 38.5% for
   CDSCNN.
-* It needs **5.6× fewer parameters and 13× fewer FLOPs than CDSCNN**, and is the fastest of the four models
-  on a laptop CPU for 128-sample signals (12 ms in PyTorch, 4 ms with ONNX Runtime, batch 1, one thread).
+* It needs **5.6× fewer parameters and about 10× fewer operations than CDSCNN**. For 128-sample signals on a laptop
+  CPU (batch 1, one thread) it is the fastest of the four models in PyTorch (9.0 ms); with ONNX Runtime it takes
+  2.6 ms and MDSCNet is faster (1.6 ms).
 * Limitation: the state-space block scans the signal step by step, so for long 1024-sample signals it is
   slower than the convolutional baselines.
 
