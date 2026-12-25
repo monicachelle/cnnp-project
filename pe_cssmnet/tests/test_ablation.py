@@ -1,0 +1,49 @@
+"""Tests for the ablation options and the CDSCNN + teacher configs (25 Dec 2026)."""
+import os
+import sys
+
+import pytest
+import torch
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from models import build_model, count_params  # noqa: E402
+from models.complex_layers import rotate  # noqa: E402
+
+
+def cfg(name):
+    with open(os.path.join(ROOT, "configs", name + ".yaml"), encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def rotation_change(m):
+    x = torch.randn(3, 2, 128).double()
+    r, i = rotate(x[:, 0], x[:, 1], 2.0)
+    return (m(x) - m(torch.stack([r, i], 1))).abs().max().item()
+
+
+@pytest.mark.parametrize("name,params", [("pe_cssmnet_v2b_crelu_rml2016a", 59_355), ("pe_cssmnet_v2b_realssm_rml2016a", 62_091)])
+def test_ablation_breaks_phase(name, params):
+    torch.manual_seed(0)
+    c = dict(cfg(name)["model"])
+    m = build_model(c.pop("name"), 11, **c)
+    assert count_params(m) == params
+    m(torch.randn(16, 2, 128)).sum().backward()
+    assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in m.parameters())
+    assert rotation_change(m.double().eval()) > 1e-4               # the guarantee is really gone
+
+
+def test_only_one_part_changed():
+    base = cfg("pe_cssmnet_v2b_rml2016a")
+    for name, key in (("pe_cssmnet_v2b_crelu_rml2016a", "act"), ("pe_cssmnet_v2b_realssm_rml2016a", "memory")):
+        c = cfg(name)
+        c["model"].pop(key)
+        assert c == base
+
+
+@pytest.mark.parametrize("ds", ["rml2016a", "rml2018"])
+def test_cdscnn_teacher_same_as_method_b(ds):
+    c = cfg(f"cdscnn_kd_{ds}")
+    assert c["train"] == cfg(f"pe_cssmnet_v2b_kd_{ds}")["train"]
+    assert c["model"]["name"] == "cdscnn" and c["model"]["num_blocks"] == 7

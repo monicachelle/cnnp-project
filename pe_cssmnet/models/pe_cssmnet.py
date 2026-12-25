@@ -27,6 +27,7 @@ import torch
 import torch.nn as nn
 
 from .complex_layers import CConv1d, ModReLU, cmag, make_cnorm, rms_normalize_input
+from .pe_ablation import CReLU, RealSSM
 from .pe_cdsc import PECDSC
 from .pe_cssm import PECSSM
 
@@ -35,8 +36,11 @@ class PECSSMNet(nn.Module):
     def __init__(self, num_classes=11, channels=(32, 32, 48, 64), stem_k=7, block_k=5,
                  ssm_blocks=2, d_state=16, rank=16, pool="complex_mean",
                  ssm_prenorm=True, modrelu_bias_init=-0.5, norm="channel", head_hidden=0,
-                 head_dropout=0.3):
+                 head_dropout=0.3, act="modrelu", memory="complex"):
         super().__init__()
+        # act="crelu" and memory="real" are for the ablation study only (pe_ablation.py); they break the
+        # phase guarantee. The defaults are the main model.
+        assert act in ("modrelu", "crelu") and memory in ("complex", "real")
         # pool: "complex_mean" = |mean_t z| (handoff spec), "mag_mean" = mean_t |z|, "both" = concat of the two.
         # All three are phase-invariant.
         # "stats" (10 Dec 2026): 5 phase-invariant statistics per channel (see features()).
@@ -50,7 +54,8 @@ class PECSSMNet(nn.Module):
         self.stem_act = ModReLU(c0)
         self.blocks = nn.ModuleList([PECDSC(c0, c1, block_k, norm=norm), PECDSC(c1, c2, block_k, norm=norm),
                                      PECDSC(c2, c3, block_k, norm=norm)])
-        self.ssm = nn.ModuleList([PECSSM(c3, d_state, rank, prenorm=ssm_prenorm) for _ in range(ssm_blocks)])
+        SSM = PECSSM if memory == "complex" else RealSSM
+        self.ssm = nn.ModuleList([SSM(c3, d_state, rank, prenorm=ssm_prenorm) for _ in range(ssm_blocks)])
         n_feat = {"both": 2 * c3, "stats": 5 * c3}.get(pool, c3)
         if head_hidden:
             self.classifier = nn.Sequential(nn.Linear(n_feat, head_hidden), nn.ReLU(),
@@ -61,6 +66,10 @@ class PECSSMNet(nn.Module):
             for m in self.modules():
                 if isinstance(m, ModReLU):
                     nn.init.constant_(m.b, modrelu_bias_init)
+        if act == "crelu":
+            self.stem_act = CReLU()
+            for blk in self.blocks:
+                blk.act = CReLU()
 
     def sequence(self, x):
         """(B, 2, L) real -> complex feature sequence (re, im), each (B, T, C)."""

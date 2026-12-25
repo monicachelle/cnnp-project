@@ -1,0 +1,11 @@
+# Fairness check (25 Dec 2026): CDSCNN trained with a teacher, exactly like Method B (same teacher, alpha, T, seed)
+# Teacher: CDSCNN+aug, the same teacher as Method B on 10a
+dataset: rml2016a
+model:
+  name: cdscnn
+  num_blocks: 7
+train:
+  distill:
+    teacher: teachers/cdscnn_aug_rml2016a/seed{seed}.pt
+    alpha: 0.5
+    temperature: 2.0
