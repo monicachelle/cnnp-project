@@ -1,0 +1,17 @@
+# Length test (26 Dec 2026): final model on the same RML2018 signals cut to the first 128 samples
+dataset: rml2018_len128
+model:
+  name: pe_cssmnet
+  channels: [32, 32, 48, 64]
+  stem_k: 7
+  block_k: 5
+  ssm_blocks: 2
+  d_state: 16
+  rank: 16
+  ssm_prenorm: true
+  modrelu_bias_init: -0.5
+  norm: batch
+  pool: stats
+  head_hidden: 64
+  amp_branch: true
+train: {}
