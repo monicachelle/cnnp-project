@@ -38,12 +38,14 @@ class PECSSMNet(nn.Module):
                  ssm_blocks=2, d_state=16, rank=16, pool="complex_mean",
                  ssm_prenorm=True, modrelu_bias_init=-0.5, norm="channel", head_hidden=0,
                  head_dropout=0.3, act="modrelu", memory="complex", rotation=True,
-                 amp_branch=False):
+                 amp_branch=False, pool_window=0):
         super().__init__()
         # act="crelu" and memory="real" are for the ablation study only (pe_ablation.py); they break the
         # phase guarantee. The defaults are the main model.
         # rotation=False (ablation): omega fixed at 0, the memory only decays. Still phase-equivariant.
         # amp_branch=True (trial): extra phase-invariant amplitude branch, see amp_branch.py.
+        # pool_window=W (27 Dec 2026, drift fix): the two coherent averages of pool="stats" are taken over windows
+        # of W time steps and their moduli averaged. 0 = whole signal. No extra parameters, still phase-invariant.
         assert act in ("modrelu", "crelu") and memory in ("complex", "real")
         # pool: "complex_mean" = |mean_t z| (handoff spec), "mag_mean" = mean_t |z|, "both" = concat of the two.
         # All three are phase-invariant.
@@ -51,7 +53,7 @@ class PECSSMNet(nn.Module):
         # norm: "channel" = CRMSNorm per time step (handoff spec), "seq" or "batch" keep the amplitude envelope.
         # head_hidden > 0: 2-layer classifier Linear -> ReLU -> Dropout -> Linear instead of one Linear.
         assert pool in ("complex_mean", "mag_mean", "both", "stats")
-        self.pool = pool
+        self.pool, self.pool_window = pool, pool_window
         c0, c1, c2, c3 = channels
         self.stem_conv = CConv1d(1, c0, stem_k)
         self.stem_norm = make_cnorm(norm, c0)
@@ -103,7 +105,7 @@ class PECSSMNet(nn.Module):
     def main_features(self, x):
         re, im = self.sequence(x)
         if self.pool == "stats":
-            return self.stats_features(re, im)
+            return self.stats_features(re, im, window=self.pool_window)
         f_cm = cmag(re.mean(dim=1), im.mean(dim=1))           # |mean_t z|
         if self.pool == "complex_mean":
             return f_cm
@@ -111,21 +113,34 @@ class PECSSMNet(nn.Module):
         return f_mm if self.pool == "mag_mean" else torch.cat([f_cm, f_mm], dim=1)
 
     @staticmethod
-    def stats_features(re, im, eps=1e-6):
+    def stats_features(re, im, eps=1e-6, window=0):
         """Per channel, over time: mean|z|, std|z|, |mean z|, |mean z^2| / mean|z|^2, mean|z|^4 / (mean|z|^2)^2.
 
         All five are phase-INVARIANT (z -> z e^{j phi} leaves them unchanged; z^2 picks up e^{j 2 phi},
         removed by the modulus). The last two are normalized 2nd/4th-order moments, the classical
         cumulant-type features that separate dense constellations such as QAM16 and QAM64.
+
+        window > 0: |mean z| and |mean z^2| are computed per window of that many steps, then averaged over the
+        windows. A slow carrier drift turns the signal over time, so a whole-signal average cancels out while a
+        short-window average does not. Signals with T <= window give exactly the original features.
         """
         m2 = re * re + im * im                                     # |z|^2, (B, T, C)
         mag = torch.sqrt(m2 + 1e-8)
         mean_mag = mag.mean(dim=1)
         std_mag = torch.sqrt(mag.var(dim=1, unbiased=False) + eps)
-        abs_mean = cmag(re.mean(dim=1), im.mean(dim=1))
+        T = re.shape[1]
+
+        def coherent(a, b):                                        # |mean over time|, whole signal or per window
+            if not window or T <= window:
+                return cmag(a.mean(dim=1), b.mean(dim=1))
+            k = T // window
+            a, b = (v[:, :k * window].reshape(v.shape[0], k, window, -1).mean(dim=2) for v in (a, b))
+            return cmag(a, b).mean(dim=1)
+
+        abs_mean = coherent(re, im)
         mean_m2 = m2.mean(dim=1)
         z2r, z2i = re * re - im * im, 2 * re * im                  # z^2
-        abs_mean_z2 = cmag(z2r.mean(dim=1), z2i.mean(dim=1)) / (mean_m2 + eps)
+        abs_mean_z2 = coherent(z2r, z2i) / (mean_m2 + eps)
         kurt = (m2 * m2).mean(dim=1) / (mean_m2 * mean_m2 + eps)
         return torch.cat([mean_mag, std_mag, abs_mean, abs_mean_z2, kurt], dim=1)
 

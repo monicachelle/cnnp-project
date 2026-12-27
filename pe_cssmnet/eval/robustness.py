@@ -130,10 +130,10 @@ def evaluate(model, x, y, snr, batch=512):
 
 
 # ----------------------------------------------------------------------------- main
-def run_tests(model, used, label, tests, subset_frac, out_csv):
+def run_tests(model, used, label, tests, subset_frac, out_csv, split="test"):
     cfg = used["config"]
     seed = int(used["seed"])
-    ds = RMLDataset(cfg["dataset"], "test", seed, normalize=None, subset_frac=subset_frac)
+    ds = RMLDataset(cfg["dataset"], split, seed, normalize=None, subset_frac=subset_frac)
     raw = ds.X.numpy()
     y, snr = ds.y.numpy(), ds.snr.numpy()
     model_name = cfg["model"]["name"]
@@ -149,7 +149,7 @@ def run_tests(model, used, label, tests, subset_frac, out_csv):
               f"| SNR<0 {r['acc_snr_lt0']:6.2f}%", flush=True)
 
     print(f"\n{label}  ({model_name}, {n_par:,} params, {cfg['dataset']}, seed {seed}, "
-          f"{len(y):,} test signals)")
+          f"{len(y):,} {split} signals)")
     t0 = time.time()
     if "phase" in tests:
         for d in PHASES_DEG:
@@ -186,6 +186,7 @@ def main():
     ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="cuda = much faster on Kaggle")
     ap.add_argument("--out", default=os.path.join(ROOT, "runs", "robustness", "robustness.csv"))
     ap.add_argument("--redo", action="store_true", help="run again even if this run is already in --out")
+    ap.add_argument("--split", default="test", choices=["test", "val"], help="val = to choose between versions")
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -200,12 +201,12 @@ def main():
     for run, zp, rd in items:
         model, used, label = load_run(run, zp, rd)
         if not args.redo:
-            ds = RMLDataset(used["config"]["dataset"], "test", int(used["seed"]), normalize=None,
+            ds = RMLDataset(used["config"]["dataset"], args.split, int(used["seed"]), normalize=None,
                             subset_frac=args.subset_frac)
             if (label, str(len(ds.y))) in done:
                 print(f"{label}: already in {args.out} ({len(ds.y):,} test signals) - skipped")
                 continue
-        run_tests(model.to(args.device), used, label, args.tests, args.subset_frac, args.out)
+        run_tests(model.to(args.device), used, label, args.tests, args.subset_frac, args.out, args.split)
     print(f"\nResults appended to {args.out}")
 
 

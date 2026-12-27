@@ -48,7 +48,8 @@ DEFAULTS = {
     "early_stop_patience": 15,
     "label_smoothing": 0.0,
     "normalize": "rms",          # same input normalization for every model
-    "augment": None,             # "random_phase" for the CDSCNN + augmentation baseline
+    "augment": None,             # "random_phase" for the CDSCNN + augmentation baseline; "random_cfo" = drift training
+    "cfo_max": 0.005,            # only with augment: random_cfo, drift drawn from [-cfo_max, cfo_max] cycles/sample
     "grad_clip": 1.0,            # clip gradient norm (approved 7 Dec for every model); null = off
     "distill": None,             # knowledge distillation (22 Dec, see distill.py); null = off
 }
@@ -76,7 +77,17 @@ def random_phase(x):
     return torch.stack([i * c - q * s, i * s + q * c], dim=1)
 
 
-def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, grad_clip=None, distill=None):
+def random_cfo(x, f_max):
+    """Random carrier frequency offset per signal: multiply sample n by e^{j 2 pi f n}, f ~ U[-f_max, f_max]."""
+    f = (torch.rand(x.shape[0], 1, device=x.device) * 2 - 1) * f_max
+    phi = 2 * math.pi * f * torch.arange(x.shape[-1], device=x.device, dtype=x.dtype)
+    c, s = torch.cos(phi), torch.sin(phi)
+    i, q = x[:, 0], x[:, 1]
+    return torch.stack([i * c - q * s, i * s + q * c], dim=1)
+
+
+def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, grad_clip=None, distill=None,
+              cfo_max=0.005):
     train = optimizer is not None
     model.train(train)
     tot, correct, n = 0.0, 0, 0
@@ -85,6 +96,8 @@ def run_epoch(model, loader, device, criterion, optimizer=None, augment=None, gr
             x, y = batch[0].to(device, non_blocking=True), batch[1].to(device, non_blocking=True)
             if train and augment == "random_phase":
                 x = random_phase(x)
+            elif train and augment == "random_cfo":
+                x = random_cfo(x, cfo_max)
             out = model(x)
             loss = criterion(out, y)
             if train and distill:
@@ -218,7 +231,7 @@ def main():
         te = time.time()
         lr = optimizer.param_groups[0]["lr"]
         trl, tra = run_epoch(model, loaders["train"], device, criterion, optimizer, tr["augment"],
-                             tr["grad_clip"], kd)
+                             tr["grad_clip"], kd, tr["cfo_max"])
         val, vaa = run_epoch(model, loaders["val"], device, criterion)
         scheduler.step(val)
         et = time.time() - te
