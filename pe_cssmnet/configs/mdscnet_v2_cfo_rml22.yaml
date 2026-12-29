@@ -1,0 +1,7 @@
+# Drift training (28 Dec 2026): mdscnet_v2, same training as our model
+dataset: rml22
+model:
+  name: mdscnet_v2
+train:
+  augment: random_cfo
+  cfo_max: 0.005

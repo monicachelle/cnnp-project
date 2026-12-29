@@ -1,0 +1,23 @@
+# GPU laptop, 28 Dec 2026: other models, independent of any change to our model
+# Part 1: drift training on RML22, then 10b
+configs/cdscnn_cfo_rml22.yaml:0
+configs/mdscnet_v2_cfo_rml22.yaml:0
+configs/cdscnn_cfo_rml22.yaml:1
+configs/mdscnet_v2_cfo_rml22.yaml:1
+configs/cdscnn_cfo_rml22.yaml:2
+configs/mdscnet_v2_cfo_rml22.yaml:2
+configs/mdscnet_v2_cfo_rml2016b.yaml:0
+configs/cdscnn_cfo_rml2016b.yaml:0
+configs/mdscnet_v2_cfo_rml2016b.yaml:1
+configs/cdscnn_cfo_rml2016b.yaml:1
+configs/mdscnet_v2_cfo_rml2016b.yaml:2
+configs/cdscnn_cfo_rml2016b.yaml:2
+# Part 2: extra seeds, normal training
+configs/mdscnet_v2_rml22.yaml:3
+configs/cdscnn_rml22.yaml:3
+configs/mdscnet_v2_rml22.yaml:4
+configs/cdscnn_rml22.yaml:4
+configs/mdscnet_v2_rml2016b.yaml:3
+configs/cdscnn_rml2016b.yaml:3
+configs/mdscnet_v2_rml2016b.yaml:4
+configs/cdscnn_rml2016b.yaml:4

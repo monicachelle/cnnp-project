@@ -1,0 +1,6 @@
+# Person 2, GPU laptop, 28 Dec 2026: CDSCNN on 10b (too long for one Kaggle session)
+configs/cdscnn_cfo_rml2016b.yaml:0
+configs/cdscnn_cfo_rml2016b.yaml:1
+configs/cdscnn_cfo_rml2016b.yaml:2
+configs/cdscnn_rml2016b.yaml:3
+configs/cdscnn_rml2016b.yaml:4

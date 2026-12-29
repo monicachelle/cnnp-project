@@ -1,0 +1,8 @@
+# Drift training (28 Dec 2026): cdscnn, same training as our model
+dataset: rml2016b
+model:
+  name: cdscnn
+  num_blocks: 7
+train:
+  augment: random_cfo
+  cfo_max: 0.005

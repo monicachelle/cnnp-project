@@ -5,8 +5,15 @@ A small real CNN reads three phase-INVARIANT signals: |x_t| and the real and ima
 A global rotation x -> x e^{j phi} leaves all three unchanged, so the class scores stay phase-invariant.
 Lagged conjugate products are a known idea: CSPMNet (IEEE WCL 2026) uses them with several lags, next to
 phase-dependent real/imaginary inputs. They must not be claimed as new.
+Noisy-signal trial (29 Dec 2026), both off by default:
+  filters=K : also reads the same three signals from K filtered copies of x (learned complex filters, 9 samples, no
+              bias). Filtering first keeps noise out of the product. A complex filter is linear, so it rotates with x.
+  lags=(..) : products with samples further back, x_t * conj(x_{t-l}). The rotation cancels for every lag l.
+CSPMNet already does both, so neither may be claimed as new.
 Output: mean and standard deviation over time of 48 channels = 96 features, joined before the classifier.
 """
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -14,11 +21,35 @@ import torch.nn.functional as F
 from .complex_layers import rms_normalize_input
 
 
-def invariant_inputs(x):
-    r, i = rms_normalize_input(x[:, 0:1], x[:, 1:2])
-    r, i = r[:, 0], i[:, 0]
-    pr, pi = torch.cat([r[:, :1], r[:, :-1]], 1), torch.cat([i[:, :1], i[:, :-1]], 1)
-    return torch.stack([torch.sqrt(r * r + i * i + 1e-8), r * pr + i * pi, i * pr - r * pi], 1)
+def invariant_rows(r, i, lags=(1,)):
+    """r, i: (B, K, L). Returns |z| and, per lag l, the two parts of z_t * conj(z_{t-l})."""
+    rows = [torch.sqrt(r * r + i * i + 1e-8)]
+    for k in lags:
+        pr, pi = torch.cat([r[..., :k], r[..., :-k]], -1), torch.cat([i[..., :k], i[..., :-k]], -1)
+        rows += [r * pr + i * pi, i * pr - r * pi]
+    return torch.cat(rows, 1)
+
+
+def lowpass(k, cutoff):
+    """Windowed-sinc low-pass filter of k samples, cutoff in cycles/sample (starting point of the learned filters)."""
+    n = torch.arange(k) - (k - 1) / 2
+    h = 2 * cutoff * torch.sinc(2 * cutoff * n) * (0.54 + 0.46 * torch.cos(2 * math.pi * n / (k - 1)))
+    return h / h.sum()
+
+
+class CleanFilters(nn.Module):
+    """K learned complex filters without bias: y = w * x. They start as low-pass filters."""
+    def __init__(self, k_filters, size=9):
+        super().__init__()
+        cut = [0.15, 0.30] if k_filters == 2 else torch.linspace(0.15, 0.30, k_filters).tolist()
+        self.wr = nn.Parameter(torch.stack([lowpass(size, c) for c in cut])[:, None])
+        self.wi = nn.Parameter(torch.zeros(k_filters, 1, size))
+        self.pad = size // 2
+
+    def forward(self, r, i):
+        a = F.conv1d(r, self.wr, padding=self.pad) - F.conv1d(i, self.wi, padding=self.pad)
+        b = F.conv1d(r, self.wi, padding=self.pad) + F.conv1d(i, self.wr, padding=self.pad)
+        return a, b
 
 
 class DSBlock(nn.Module):
@@ -36,12 +67,19 @@ class DSBlock(nn.Module):
 class AmpBranch(nn.Module):
     dim = 96
 
-    def __init__(self):
+    def __init__(self, filters=0, lags=(1,)):
         super().__init__()
-        self.net = nn.Sequential(nn.BatchNorm1d(3), nn.Conv1d(3, 32, 7, 1, 3, bias=False), nn.BatchNorm1d(32),
+        self.lags = tuple(lags)
+        rows = (1 + 2 * len(self.lags)) * (1 + filters)
+        self.clean = CleanFilters(filters) if filters else None
+        self.net = nn.Sequential(nn.BatchNorm1d(rows), nn.Conv1d(rows, 32, 7, 1, 3, bias=False), nn.BatchNorm1d(32),
                                  nn.ReLU(), DSBlock(32, 32), DSBlock(32, 32, 2), DSBlock(32, 32),
                                  DSBlock(32, 48, 2), DSBlock(48, 48), DSBlock(48, 48))
 
     def forward(self, x):
-        h = self.net(invariant_inputs(x))
+        r, i = rms_normalize_input(x[:, 0:1], x[:, 1:2])
+        rows = invariant_rows(r, i, self.lags)
+        if self.clean is not None:
+            rows = torch.cat([rows, invariant_rows(*self.clean(r, i), self.lags)], 1)
+        h = self.net(rows)
         return torch.cat([h.mean(2), torch.sqrt(h.var(2, unbiased=False) + 1e-6)], 1)
