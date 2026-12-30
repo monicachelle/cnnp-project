@@ -38,13 +38,15 @@ class PECSSMNet(nn.Module):
                  ssm_blocks=2, d_state=16, rank=16, pool="complex_mean",
                  ssm_prenorm=True, modrelu_bias_init=-0.5, norm="channel", head_hidden=0,
                  head_dropout=0.3, act="modrelu", memory="complex", rotation=True,
-                 amp_branch=False, pool_window=0, amp_filters=0, amp_lags=(1,)):
+                 amp_branch=False, pool_window=0, amp_filters=0, amp_lags=(1,),
+                 amp_align=False):
         super().__init__()
         # act="crelu" and memory="real" are for the ablation study only (pe_ablation.py); they break the
         # phase guarantee. The defaults are the main model.
         # rotation=False (ablation): omega fixed at 0, the memory only decays. Still phase-equivariant.
         # amp_branch=True (trial): extra phase-invariant amplitude branch, see amp_branch.py.
         # amp_filters, amp_lags: noisy-signal trial (29 Dec 2026), see amp_branch.py; the defaults change nothing.
+        # amp_align=True: straightening trial (30 Dec 2026), see amp_branch.py.
         # pool_window=W (27 Dec 2026, drift fix): the two coherent averages of pool="stats" are taken over windows
         # of W time steps and their moduli averaged. 0 = whole signal. No extra parameters, still phase-invariant.
         assert act in ("modrelu", "crelu") and memory in ("complex", "real")
@@ -69,7 +71,7 @@ class PECSSMNet(nn.Module):
                 nn.init.zeros_(blk.omega)
                 blk.omega.requires_grad_(False)
         n_feat = {"both": 2 * c3, "stats": 5 * c3}.get(pool, c3)
-        self.amp = AmpBranch(amp_filters, amp_lags) if amp_branch else None
+        self.amp = AmpBranch(amp_filters, amp_lags, amp_align) if amp_branch else None
         if amp_branch:
             n_feat += AmpBranch.dim
         if head_hidden:

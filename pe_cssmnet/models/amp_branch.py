@@ -9,7 +9,11 @@ Noisy-signal trial (29 Dec 2026), both off by default:
   filters=K : also reads the same three signals from K filtered copies of x (learned complex filters, 9 samples, no
               bias). Filtering first keeps noise out of the product. A complex filter is linear, so it rotates with x.
   lags=(..) : products with samples further back, x_t * conj(x_{t-l}). The rotation cancels for every lag l.
-CSPMNet already does both, so neither may be claimed as new.
+Straightening trial (30 Dec 2026), off by default, needs filters:
+  align=True: also reads the I and Q of x itself, turned back by its own reference angle (the angle of the time
+              average of the first filtered copy). If x is rotated by phi, that angle also grows by phi, so the
+              turned signal does not change. Known method (canonicalization, Kaba et al. 2023): cite it.
+CSPMNet already does the first two, so neither may be claimed as new.
 Output: mean and standard deviation over time of 48 channels = 96 features, joined before the classifier.
 """
 import math
@@ -52,6 +56,16 @@ class CleanFilters(nn.Module):
         return a, b
 
 
+def straighten(r, i, fr, fi):
+    """x * e^{-j theta}, theta = angle of the time average of the filtered signal (fr, fi). Shapes (B, 1, L).
+    theta is treated as a constant in backward: its gradient grows without limit when the average is near 0."""
+    with torch.no_grad():
+        ur, ui = fr.mean(-1, keepdim=True), fi.mean(-1, keepdim=True)
+        n = torch.sqrt(ur * ur + ui * ui + 1e-20)
+        ur, ui = ur / n, ui / n
+    return r * ur + i * ui, i * ur - r * ui
+
+
 class DSBlock(nn.Module):
     def __init__(self, a, b, stride=1):
         super().__init__()
@@ -67,10 +81,11 @@ class DSBlock(nn.Module):
 class AmpBranch(nn.Module):
     dim = 96
 
-    def __init__(self, filters=0, lags=(1,)):
+    def __init__(self, filters=0, lags=(1,), align=False):
         super().__init__()
-        self.lags = tuple(lags)
-        rows = (1 + 2 * len(self.lags)) * (1 + filters)
+        assert filters or not align, "align needs filters"
+        self.lags, self.align = tuple(lags), align
+        rows = (1 + 2 * len(self.lags)) * (1 + filters) + 2 * align
         self.clean = CleanFilters(filters) if filters else None
         self.net = nn.Sequential(nn.BatchNorm1d(rows), nn.Conv1d(rows, 32, 7, 1, 3, bias=False), nn.BatchNorm1d(32),
                                  nn.ReLU(), DSBlock(32, 32), DSBlock(32, 32, 2), DSBlock(32, 32),
@@ -80,6 +95,9 @@ class AmpBranch(nn.Module):
         r, i = rms_normalize_input(x[:, 0:1], x[:, 1:2])
         rows = invariant_rows(r, i, self.lags)
         if self.clean is not None:
-            rows = torch.cat([rows, invariant_rows(*self.clean(r, i), self.lags)], 1)
+            fr, fi = self.clean(r, i)
+            rows = torch.cat([rows, invariant_rows(fr, fi, self.lags)], 1)
+            if self.align:
+                rows = torch.cat([rows, *straighten(r, i, fr[:, :1], fi[:, :1])], 1)
         h = self.net(rows)
         return torch.cat([h.mean(2), torch.sqrt(h.var(2, unbiased=False) + 1e-6)], 1)
